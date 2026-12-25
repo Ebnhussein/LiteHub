@@ -354,11 +354,9 @@ fn put(dst: &mut [u16], s: &str) {
 
 /// Adds, updates or removes the tray icon; `balloon` shows a notification.
 fn tray(action: NOTIFY_ICON_MESSAGE, balloon: Option<(&str, &str)>) {
-    let unread: u32 = app::read(|s| s.visible().iter().filter(|t| t.info.badge).map(|t| t.unread).sum());
+    // the unread count lives in the taskbar badge, not in the icon's name
     let tip = if app::dnd_active() {
         format!("LiteHub ({})", tr("Do not disturb"))
-    } else if unread > 0 {
-        format!("LiteHub - {unread}")
     } else {
         "LiteHub".into()
     };

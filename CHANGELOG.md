@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.1
+- The tray icon is named "LiteHub" again, without the unread number beside it.
+
 ## 2.0.0
 - Rewritten in Rust: smaller, faster, native Direct2D side bar, new logo and redesigned screens. Accounts and settings carry over from 1.x.
 - Sharper icons; added sites get their logo from the site itself.
