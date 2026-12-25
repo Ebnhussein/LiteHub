@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+- Rewritten in Rust: smaller, faster, native Direct2D side bar, new logo and redesigned screens. Accounts and settings carry over from 1.x.
+- Sharper icons; added sites get their logo from the site itself.
+- Account colours are shown on the side bar; optional bar tint with the open account's colour.
+- Not yet in 2.0: drag to reorder, icon tooltips, LiteHub-styled notification cards, log files.
+
 ## 1.3.3
 - Uninstall uses LiteHub-styled windows: one confirmation with an optional "also delete my accounts, logins and settings" tick box, then a closing message.
 

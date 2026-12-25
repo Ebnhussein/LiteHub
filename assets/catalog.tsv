@@ -1,0 +1,98 @@
+Messaging	WhatsApp	https://web.whatsapp.com	25D366	1	1
+Messaging	Telegram	https://web.telegram.org/a/	26A5E4	1	1
+Messaging	Messenger	https://www.messenger.com	0084FF	1	1
+Messaging	Discord	https://discord.com/app	5865F2	1	1
+Messaging	Slack	https://app.slack.com	4A154B	1	0
+Messaging	Microsoft Teams	https://teams.microsoft.com	6264A7	1	0
+Messaging	Google Chat	https://chat.google.com	00AC47	1	0
+Messaging	Android Messages	https://messages.google.com/web	1A73E8	1	1
+Messaging	Skype	https://web.skype.com	00AFF0	0	1
+Messaging	WeChat	https://web.wechat.com	07C160	1	1
+Messaging	Element (Matrix)	https://app.element.io	0DBD8B	1	1
+Messaging	Snapchat	https://web.snapchat.com	FFFC00	1	1
+Meetings	Zoom	https://app.zoom.us/wc	2D8CFF	0	0
+Meetings	Google Meet	https://meet.google.com	00897B	0	0
+Meetings	Webex	https://web.webex.com	00BCF2	0	0
+Social	Instagram	https://www.instagram.com/direct/inbox/	E4405F	0	1
+Social	Facebook	https://www.facebook.com	1877F2	0	1
+Social	Threads	https://www.threads.net	1F1F1F	0	1
+Social	X (Twitter)	https://x.com	14171A	0	1
+Social	LinkedIn	https://www.linkedin.com/messaging/	0A66C2	0	0
+Social	TikTok	https://www.tiktok.com	FE2C55	0	1
+Social	Reddit	https://www.reddit.com	FF4500	0	1
+Social	Pinterest	https://www.pinterest.com	E60023	0	1
+Social	Tumblr	https://www.tumblr.com	001935	0	1
+Social	Bluesky	https://bsky.app	1185FE	0	1
+Social	Mastodon	https://mastodon.social	6364FF	0	1
+Email	Gmail	https://mail.google.com	EA4335	1	0
+Email	Outlook	https://outlook.live.com/mail	0078D4	1	0
+Email	Outlook (Microsoft 365)	https://outlook.office.com/mail	0078D4	1	0
+Email	Yahoo Mail	https://mail.yahoo.com	6001D2	0	0
+Email	iCloud Mail	https://www.icloud.com/mail	3693F3	0	0
+Email	Proton Mail	https://mail.proton.me	6D4AFF	1	0
+Email	Zoho Mail	https://mail.zoho.com	E42527	0	0
+Email	Fastmail	https://app.fastmail.com	3969CD	0	0
+Email	AOL Mail	https://mail.aol.com	3399FF	0	0
+Email	Tuta Mail	https://app.tuta.com	850122	0	0
+Email	HEY	https://app.hey.com	5522FA	0	0
+Office & files	Google Calendar	https://calendar.google.com	4285F4	0	0
+Office & files	Google Drive	https://drive.google.com	1FA463	0	0
+Office & files	Google Docs	https://docs.google.com	4285F4	0	0
+Office & files	Google Sheets	https://sheets.google.com	0F9D58	0	0
+Office & files	Google Keep	https://keep.google.com	FBBC04	0	0
+Office & files	Google Contacts	https://contacts.google.com	4285F4	0	0
+Office & files	Google Photos	https://photos.google.com	EA4335	0	0
+Office & files	Microsoft 365	https://www.microsoft365.com	D83B01	0	0
+Office & files	OneDrive	https://onedrive.live.com	0078D4	0	0
+Office & files	OneNote	https://www.onenote.com	7719AA	0	0
+Office & files	iCloud	https://www.icloud.com	3693F3	0	0
+Office & files	Dropbox	https://www.dropbox.com	0061FF	0	0
+Productivity	Notion	https://www.notion.so	1F1F1F	0	0
+Productivity	Notion Calendar	https://calendar.notion.so	1F1F1F	0	0
+Productivity	Evernote	https://www.evernote.com/client/web	00A82D	0	0
+Productivity	Trello	https://trello.com	0079BF	0	0
+Productivity	Asana	https://app.asana.com	F06A6A	0	0
+Productivity	monday.com	https://auth.monday.com	FF3D57	0	0
+Productivity	ClickUp	https://app.clickup.com	7B68EE	0	0
+Productivity	Linear	https://linear.app	5E6AD2	0	0
+Productivity	Todoist	https://app.todoist.com	E44332	0	0
+Productivity	Airtable	https://airtable.com	18BFFF	0	0
+Productivity	Miro	https://miro.com	FFD02F	0	0
+Productivity	Figma	https://www.figma.com/files	F24E1E	0	0
+Productivity	Canva	https://www.canva.com	00C4CC	0	0
+Productivity	Calendly	https://calendly.com	006BFF	0	0
+Productivity	Jira (your site)	https://{site}.atlassian.net	0052CC	0	0
+Developer	GitHub	https://github.com	24292F	0	0
+Developer	GitLab	https://gitlab.com	FC6D26	0	0
+Developer	Cloudflare	https://dash.cloudflare.com	F38020	0	0
+Developer	Vercel	https://vercel.com	1F1F1F	0	0
+Developer	Supabase	https://supabase.com/dashboard	3ECF8E	0	0
+Business & ads	Meta Business Suite	https://business.facebook.com	0866FF	1	0
+Business & ads	Meta Ads Manager	https://adsmanager.facebook.com	0866FF	0	0
+Business & ads	Google Ads	https://ads.google.com	4285F4	0	0
+Business & ads	Google Analytics	https://analytics.google.com	E37400	0	0
+Business & ads	Search Console	https://search.google.com/search-console	458CF5	0	0
+Business & ads	Looker Studio	https://lookerstudio.google.com	4285F4	0	0
+Business & ads	TikTok Ads	https://ads.tiktok.com	FE2C55	0	0
+Business & ads	Shopify (your store)	https://admin.shopify.com/store/{store}	95BF47	0	0
+Business & ads	Stripe	https://dashboard.stripe.com	635BFF	0	0
+Business & ads	PayPal	https://www.paypal.com	003087	0	0
+Business & ads	HubSpot	https://app.hubspot.com	FF7A59	0	0
+Business & ads	Mailchimp	https://login.mailchimp.com	FFE01B	0	0
+Business & ads	Zendesk (your company)	https://{company}.zendesk.com	03363D	0	0
+AI	ChatGPT	https://chatgpt.com	10A37F	0	0
+AI	Claude	https://claude.ai	D97757	0	0
+AI	Gemini	https://gemini.google.com	4285F4	0	0
+AI	Microsoft Copilot	https://copilot.microsoft.com	0F6CBD	0	0
+AI	Perplexity	https://www.perplexity.ai	20808D	0	0
+AI	DeepSeek	https://chat.deepseek.com	4D6BFE	0	0
+AI	Grok	https://grok.com	1F1F1F	0	0
+Music & video	YouTube	https://www.youtube.com	FF0000	0	1
+Music & video	YouTube Music	https://music.youtube.com	FF0000	0	0
+Music & video	Spotify	https://open.spotify.com	1DB954	0	0
+Music & video	Anghami	https://play.anghami.com	6C13BF	0	0
+Music & video	SoundCloud	https://soundcloud.com	FF5500	0	0
+Music & video	Deezer	https://www.deezer.com	A238FF	0	0
+Music & video	Apple Music	https://music.apple.com	FA243C	0	0
+Music & video	Twitch	https://www.twitch.tv	9146FF	0	1
+Learning	Duolingo	https://www.duolingo.com	58CC02	0	0

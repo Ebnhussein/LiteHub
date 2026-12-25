@@ -9,9 +9,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build zip, installer and checksums
+      - name: Tag must match the version in Cargo.toml
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools\release.ps1
+        run: |
+          if (-not (Select-String Cargo.toml -Pattern ('^version = "' + $env:GITHUB_REF_NAME.Substring(1) + '"$') -Quiet)) { throw 'tag and Cargo.toml version differ' }
+      - name: Test
+        run: cargo test --release
+      - name: Build portable zip and installer
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
       - uses: softprops/action-gh-release@v2
         with:
           files: |

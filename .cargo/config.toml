@@ -1,0 +1,7 @@
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
+rustflags = ["-Cdlltool=D:\\Claude\\data\\llvm-dlltool\\dlltool.exe", "-Clinker-flavor=ld.lld", "-Clink-self-contained=yes"]
+
+# no VC++ redistributable needed on users' PCs
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Ctarget-feature=+crt-static"]

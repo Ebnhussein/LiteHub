@@ -1,0 +1,210 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https://litehub.assets https://litehub.icons data:">
+<style>
+:root{color-scheme:dark;--bg:#121214;--card:#1c1c1e;--hover:#2c2c2e;--line:#3a3a3c;--text:#fff;--sub:#98989f;--brand:#6d5ef6;--danger:#ff453a}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f2f7;--card:#fff;--hover:#e5e5ea;--line:#d1d1d6;--text:#000;--sub:#636366}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow-x:clip}
+body{background:var(--bg);color:var(--text);font:15px "Segoe UI",sans-serif;overflow-y:auto}
+main{max-width:760px;margin-inline:auto;padding:clamp(16px,4vw,32px)}
+h1{font-size:clamp(20px,3vw,26px);margin-block-end:16px}
+h2{font-size:13px;color:var(--sub);margin-block:20px 8px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-block-end:16px}
+button,input,select{font:inherit;color:inherit;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding-inline:14px}
+button{cursor:pointer}
+button:hover,.item:hover,.item.sel{background:var(--hover)}
+button.primary,nav button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+button.danger{color:var(--danger)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input[type=text],input[type=password],input[type=search]{width:100%;min-width:0}
+.card{background:var(--card);border-radius:14px;overflow:hidden}
+.row,.item{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:56px;border-block-end:1px solid var(--line)}
+.row:last-child,.item:last-child{border:0}
+.item{width:100%;background:none;border-width:0 0 1px;border-radius:0;text-align:start}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.sub{color:var(--sub);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grid button{display:flex;align-items:center;gap:10px;min-height:52px;text-align:start;overflow-wrap:anywhere}
+img,.dot{width:28px;height:28px;border-radius:7px;flex:none}
+.dot{display:grid;place-items:center;color:#fff;font-weight:600}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--brand);flex:none}
+.sw{width:32px;height:32px;min-height:0;border-radius:50%;padding:0}
+.sw.on{outline:3px solid var(--text)}
+.err{color:var(--danger);min-height:22px;margin-block:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:12px}
+</style>
+<main id="m"></main>
+<script>
+"use strict";
+let S=null;
+const M=document.getElementById("m");
+const post=(...a)=>chrome.webview.postMessage(a.join("\u0001"));
+const T=(k,v)=>{const s=(S&&S.tr[k])||k;return v===undefined?s:s.replace("{0}",v)};
+// Every dynamic string goes through textContent or attributes, never innerHTML.
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else if(v!==false&&v!=null)e[k]=v}for(const c of kids.flat(9))if(c!=null&&c!==false)e.append(c);return e}
+const host=u=>{try{return new URL(u.replace(/[{}]/g,"")).hostname.replace(/^www\./,"")}catch{return""}};
+const hex=n=>"#"+n.toString(16).padStart(6,"0");
+function icon(name,url,color,letter){
+  const dot=h("span",{class:"dot"},[...name][0]?.toUpperCase()||"?");dot.style.background=hex(color);
+  if(letter||!host(url))return dot;
+  const img=h("img",{alt:"",src:"https://litehub.icons/"+host(url)+".png"});
+  const next=["https://litehub.assets/services/"+host(url)+".png","https://litehub.assets/services/generated/"+host(url)+".png"];
+  img.onerror=()=>{if(next.length)img.src=next.shift();else img.replaceWith(dot)};
+  return img;
+}
+const card=(...rows)=>h("div",{class:"card"},rows);
+const row=(title,hint,...ctl)=>h("div",{class:"row"},h("div",{class:"grow"},h("div",{},T(title)),hint?h("div",{class:"sub"},T(hint)):null),ctl);
+const toggle=(key,title,hint,on,extra)=>row(title,hint,h("input",{type:"checkbox",checked:on,ariaLabel:T(title),disabled:!!extra,onchange:e=>post("set",key,e.target.checked?"1":"0")}));
+const select=(key,title,value,options,hint)=>row(title,hint,h("select",{ariaLabel:T(title),onchange:e=>post("set",key,e.target.value)},options.map(([v,l])=>h("option",{value:v,selected:String(v)===String(value)},l))));
+const btn=(label,fn,cls)=>h("button",{class:cls||"",onclick:fn},T(label));
+
+function filterList(placeholder,items,render){
+  const box=h("div",{}),q=h("input",{type:"search",placeholder:T(placeholder),ariaLabel:T(placeholder)});
+  let sel=0,shown=[];
+  const draw=()=>{const f=q.value.trim().toLowerCase();shown=items.filter(i=>i.text.toLowerCase().includes(f));sel=Math.min(sel,Math.max(0,shown.length-1));box.replaceChildren(render(shown,sel,f))};
+  q.oninput=()=>{sel=0;draw()};
+  q.onkeydown=e=>{if(e.key==="ArrowDown"){sel=Math.min(sel+1,shown.length-1)}else if(e.key==="ArrowUp"){sel=Math.max(sel-1,0)}else if(e.key==="Enter"){shown[sel]?.run();return}else return;e.preventDefault();draw()};
+  draw();queueMicrotask(()=>q.focus());
+  return[q,h("div",{class:"err"}),box];
+}
+
+const screens={
+switcher(){
+  const items=S.accounts.filter(a=>a.shown).map(a=>({text:a.name,icon:icon(a.name,a.url,a.color,a.letter),hint:a.unread?T("{0} new",a.unread):a.ws,run:()=>post("open",a.id)}));
+  const cmd=(label,run,hint)=>items.push({text:T(label),hint:hint||"",run});
+  cmd("Do not disturb: 1 hour",()=>post("dnd","60"));cmd("Do not disturb: Off",()=>post("dnd","0"));
+  cmd("Workspace: All accounts",()=>post("workspace",""));
+  S.workspaces.forEach(w=>items.push({text:T("Workspace")+": "+w,hint:"",run:()=>post("workspace",w)}));
+  cmd("Inbox",()=>post("screen","inbox"));cmd("Import accounts",()=>post("screen","import"));cmd("Add account",()=>post("screen","add"));cmd("Settings",()=>post("screen","general"));
+  return filterList("Search accounts and actions",items,(list,sel)=>card(list.map((i,n)=>h("button",{class:"item"+(n===sel?" sel":""),onclick:i.run},i.icon||null,h("span",{class:"grow"},i.text),h("span",{class:"sub"},i.hint)))));
+},
+add(){
+  const items=S.catalog.map(([cat,name,url,color])=>({text:name+" "+T(cat),cat,name,url,color,run:()=>post("add",name)}));
+  const custom=()=>h("button",{onclick:()=>post("screen","custom")},h("span",{class:"dot",style:"background:var(--brand)"},"+"),T("Custom website"));
+  return[h("h1",{},T("Add account")),...filterList("Search",items,list=>{
+    const cats=[...new Set(list.map(i=>i.cat))];
+    return h("div",{},h("div",{class:"grid"},custom()),cats.map(c=>[h("h2",{},T(c)),h("div",{class:"grid"},list.filter(i=>i.cat===c).map(i=>h("button",{onclick:i.run},icon(i.name,i.url,i.color),h("span",{class:"grow"},i.name))))]));
+  })];
+},
+custom(){
+  const name=h("input",{type:"text",placeholder:T("Name"),ariaLabel:T("Name")}),url=h("input",{type:"text",value:"https://",dir:"ltr",ariaLabel:T("Address")});
+  const go=()=>post("add_custom",name.value,url.value);
+  url.onkeydown=e=>{if(e.key==="Enter")go()};queueMicrotask(()=>name.focus());
+  return[h("h1",{},T("Custom website")),h("h2",{},T("Name")),name,h("h2",{},T("Address")),url,h("div",{class:"err"},T(S.error)),h("div",{class:"actions"},btn("Add",go,"primary"),btn("Cancel",()=>post("close")))];
+},
+ask(){
+  // One form for every text or passcode question.
+  const q=S.ask,type=q.secret?"password":"text";
+  const a=h("input",{type,value:q.value||"",ariaLabel:T(q.title)}),b=q.twice?h("input",{type,ariaLabel:T("Again")}):null;
+  const go=()=>{if(b&&a.value!==b.value){err.textContent=T("They do not match.");return}post("answer",a.value)};
+  const err=h("div",{class:"err"},T(S.error));
+  [a,b].forEach(i=>i&&(i.onkeydown=e=>{if(e.key==="Enter")go()}));queueMicrotask(()=>a.focus());
+  return[h("h1",{},T(q.title,q.name)),a,b?[h("h2",{},T("Again")),b]:null,err,h("div",{class:"actions"},btn("OK",go,"primary"),btn("Cancel",()=>post("close")),q.forgot?btn("Forgot passcode?",()=>post("forgot")):null)];
+},
+welcome(){
+  const own=S.settings.installed;
+  const rows=[["Start with Windows, so notifications keep working",own],["Open WhatsApp links in LiteHub",own],["Show notifications",true]];
+  const boxes=rows.map(([t,on])=>h("input",{type:"checkbox",checked:on,ariaLabel:T(t)}));
+  return[h("h1",{},T("Welcome to LiteHub")),card(rows.map(([t],i)=>h("label",{class:"row"},h("span",{class:"grow"},T(t)),boxes[i]))),
+    h("div",{class:"actions"},btn("Continue",()=>post("welcome",...boxes.map(b=>b.checked?"1":"0")),"primary"))];
+},
+general(){const s=S.settings;return[card(
+  select("Lang","Language",s.lang,[["",T("Automatic")],["en","English"],["ar","العربية"],["es","Español"],["fr","Français"],["de","Deutsch"],["pt","Português"],["tr","Türkçe"],["ru","Русский"]]),
+  select("Startup","Start with Windows",s.startup,[[0,T("Disabled")],[1,T("Enabled")],[2,T("Enabled, hidden in tray")]]),
+  toggle("CloseToTray","Close button keeps LiteHub running in the tray","",s.closeToTray),
+  toggle("HotkeyOn","Keyboard shortcut",s.hotkey,s.hotkeyOn),
+  toggle("LinkWa","Open WhatsApp links in LiteHub","",s.linkWa),
+  s.linkWa?select("LinkAcct","Open them in",s.linkAcct,[["",T("Ask each time")],...S.accounts.filter(a=>host(a.url).endsWith("whatsapp.com")).map(a=>[a.id,a.name])]):null,
+  row("Shortcut keys",s.hotkey,(()=>{const b=h("button",{onclick:()=>{b.textContent=T("Press the keys...");b.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(e.key==="Escape"){b.textContent=T("Record");b.onkeydown=null;return}
+    const k=/^Key([A-Z])$|^Digit([0-9])$|^(F\d{1,2})$/.exec(e.code);if(!k||!(e.ctrlKey||e.altKey||e.shiftKey))return;
+    post("set","Hotkey",[e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",k[1]||k[2]||k[3]].filter(Boolean).join("+"))}}},T("Record"));return b})()),
+  row("Passcode","Asked when LiteHub starts and for locked accounts",btn(s.hasPass?"Remove":"Set",()=>post("passcode"))),
+)]},
+personalization(){const s=S.settings;return[card(
+  toggle("LeftNav","Accounts in a side bar","",S.settings.leftNav),
+  toggle("Colorful","Colour the bar with the open account","",S.settings.colorful),
+  select("Theme","Theme",s.theme,[[0,T("System")],[1,T("Light")],[2,T("Dark")]]),
+  toggle("RailWide","Show account names","",s.railWide),
+)]},
+notifications(){const s=S.settings;return[card(
+  toggle("Notify","Receive notifications","",s.notify),
+  toggle("HideBody","Hide message details","",s.hideBody),
+  row("Do not disturb",s.dnd?"On":"Off",btn("Off",()=>post("dnd","0")),btn("1 hour",()=>post("dnd","60")),btn("2 hours",()=>post("dnd","120")),btn("Until tomorrow",()=>post("dnd","tomorrow"))),
+  toggle("BadgeList","Badges: Account list","",s.badgeList),
+  toggle("BadgeTaskbar","Badges: Taskbar","",s.badgeTaskbar),
+  toggle("KeepInbox","Remember inbox","",s.keepInbox),
+)]},
+downloads(){const s=S.settings;return[card(
+  row("Download folder",s.downloadDir||"Default",btn("Browse",()=>post("folder","")),s.downloadDir?btn("Reset",()=>post("set","DownloadDir","")):null),
+  row("Open downloads folder","",btn("Open",()=>post("open_downloads"))),
+)]},
+performance(){const s=S.settings;return[card(
+  row("Memory used by accounts",S.memory+" MB"),
+  select("MemCapMB","Memory limit",s.memCap,[[0,T("No limit")],[1024,"1 GB"],[1536,"1.5 GB"],[2048,"2 GB"],[3072,"3 GB"]],"Sleep the least recently used accounts when LiteHub uses more than this"),
+  row("Sleep inactive","",btn("Sleep",()=>post("sleep_all"))),
+  S.accounts.map(a=>h("div",{class:"row"},icon(a.name,a.url,a.color,a.letter),h("div",{class:"grow"},a.name,h("div",{class:"sub"},T(a.loaded?"Running":"Not loaded"))),a.loaded?btn("Sleep",()=>post("sleep",a.id)):null)),
+)]},
+inbox(){
+  const items=S.inbox.map(e=>{const a=S.accounts.find(x=>x.id===e.account)||{name:"",url:"",color:0};return{text:a.name+" "+e.title+" "+e.body,a,e,run:()=>post("inbox_open",e.account)}});
+  return[h("h1",{},T("Inbox")),h("div",{class:"actions"},btn("Mark all read",()=>post("inbox_read")),btn("Clear",()=>post("inbox_clear")),btn("Close",()=>post("close"))),h("h2",{}),
+    ...filterList("Search",items,(list,sel)=>list.length?card(list.map((i,n)=>h("button",{class:"item"+(n===sel?" sel":""),onclick:i.run},icon(i.a.name,i.a.url,i.a.color,i.a.letter),
+      h("span",{class:"grow"},h("div",{},i.e.read?"":"● ",i.a.name+" · "+i.e.title),h("div",{class:"sub"},i.e.body)),h("bdi",{class:"sub"},i.e.when)))):h("div",{class:"sub"},T("Nothing new.")))];
+},
+whatsapp(){return[h("h1",{},T("Open this chat in")),card(S.accounts.filter(a=>/(^|\.)whatsapp\.com$/.test(host(a.url))).map(a=>h("button",{class:"item",onclick:()=>post("whatsapp",a.id)},icon(a.name,a.url,a.color),h("span",{class:"grow"},a.name)))),h("div",{class:"actions"},btn("Cancel",()=>post("close")))]},
+import(){
+  const found=new Map();
+  const add=(name,url)=>{try{const u=new URL(url);if(u.protocol!=="https:")return;const o=u.origin+"/";if(found.size<300&&!found.has(o))found.set(o,name&&name.length<=40?name:u.hostname.replace(/^www\./,""))}catch{}};
+  const walk=n=>{if(!n||typeof n!=="object")return;if(n.type==="url"||typeof n.url==="string")add(n.name||n.title,n.url);for(const v of Object.values(n))if(v&&typeof v==="object")walk(v)};
+  const parse=text=>{try{walk(JSON.parse(text))}catch{const d=new DOMParser().parseFromString(text,"text/html");const links=d.querySelectorAll("a[href]");links.forEach(a=>add(a.textContent.trim(),a.getAttribute("href")));if(!links.length)(text.match(/https:\/\/[^\s"',;<>]+/g)||[]).forEach(u=>add("",u))}};
+  S.sources.forEach(s=>parse(s.text));
+  const out=h("div",{});
+  const draw=()=>{
+    const have=new Set(S.accounts.map(a=>host(a.url))),known=new Set(S.catalog.map(c=>host(c[2])));
+    const rows=[...found].map(([url,name])=>({url,name,app:known.has(host(url))})).sort((a,b)=>b.app-a.app);
+    const boxes=rows.map(r=>({r,box:h("input",{type:"checkbox",ariaLabel:r.name})}));
+    out.replaceChildren(rows.length?h("div",{},h("div",{class:"actions"},btn("Add",()=>post("import_add",...boxes.filter(b=>b.box.checked).flatMap(b=>[b.r.name,b.r.url])),"primary"),btn("Select all",()=>boxes.forEach(b=>b.box.checked=b.r.app&&!have.has(host(b.r.url)))),btn("Cancel",()=>post("close"))),h("h2",{}),
+      card(boxes.map(b=>h("label",{class:"row"},b.box,icon(b.r.name,b.r.url,0x6d5ef6),h("span",{class:"grow"},b.r.name,h("div",{class:"sub",dir:"ltr"},host(b.r.url))))))):h("div",{class:"sub"},T("No bookmarks found.")));
+  };
+  const file=h("input",{type:"file",accept:".html,.htm,.json,.txt,.csv",ariaLabel:T("Import from a file"),onchange:async e=>{const f=e.target.files[0];if(f&&f.size<4e7){parse(await f.text());draw()}}});
+  draw();
+  return[h("h1",{},T("Import accounts")),h("div",{class:"actions"},h("label",{},T("Import from a file")+" "),file),h("h2",{}),out];
+},
+accounts(){return[card(S.accounts.map((a,i)=>h("div",{class:"row"},icon(a.name,a.url,a.color,a.letter),h("div",{class:"grow"},a.name,h("div",{class:"sub",dir:"ltr"},host(a.url))),
+  h("button",{ariaLabel:T("Move up"),disabled:i===0,onclick:()=>post("move",a.id,"-1")},"▲"),
+  h("button",{ariaLabel:T("Move down"),disabled:i===S.accounts.length-1,onclick:()=>post("move",a.id,"1")},"▼"),
+  btn("Edit",()=>post("screen","account",a.id))))),h("div",{class:"actions"},btn("Add account",()=>post("screen","add"),"primary"),btn("Import accounts",()=>post("screen","import")))]},
+account(){
+  const a=S.accounts.find(x=>x.id===S.arg);if(!a)return screens.accounts();
+  const sw=(k,title,on)=>row(title,"",h("input",{type:"checkbox",checked:on,ariaLabel:T(title),onchange:e=>post("account",a.id,k,e.target.checked?"1":"0")}));
+  const name=h("input",{type:"text",value:a.name,ariaLabel:T("Name"),onchange:e=>post("account",a.id,"name",e.target.value)});
+  return[h("h2",{},T("Name")),name,h("div",{class:"sub",dir:"ltr"},host(a.url)),h("div",{class:"err"},T(S.error)),
+    h("h2",{},T("Account color")),h("div",{class:"actions"},S.swatches.map(c=>{const b=h("button",{class:"sw"+(a.color===c?" on":""),ariaLabel:hex(c),onclick:()=>post("account",a.id,"accent",c)});b.style.background=hex(c);return b})),
+    h("h2",{},a.name),card(sw("letter","Letter icon",a.letter),sw("notify","Receive notifications",a.notify),sw("badge","Badges",a.badge),sw("keep","Keep running",a.keep),sw("external","Open links in default browser",a.external),sw("locked","Lock with passcode",a.locked),
+      row("Workspace","",h("select",{ariaLabel:T("Workspace"),onchange:e=>post(e.target.value==="\u0002"?"new_workspace":"account",a.id,"ws",e.target.value)},[["",T("No workspace")],...S.workspaces.map(w=>[w,w]),["\u0002",T("New...")]].map(([v,l])=>h("option",{value:v,selected:v===a.ws},l)))),
+      row("Download folder",a.dir||"Default",btn("Browse",()=>post("folder",a.id)),a.dir?btn("Reset",()=>post("account",a.id,"dir","")):null)),
+    h("div",{class:"actions"},btn("Open",()=>post("open",a.id),"primary"),btn("Remove",()=>post("remove",a.id),"danger"))];
+},
+about(){const s=S.settings;return[card(
+  row("LiteHub "+s.version,"All your web accounts in one light window."),
+  toggle("AutoUpdate","Automatic updates","",s.autoUpdate),
+  row("Check for updates",s.update,btn("Check",()=>post("check_update"))),
+  row("Made by","Ahmed Hussein",btn("GitHub profile",()=>post("link","https://github.com/Ebnhussein"))),
+  row("Project on GitHub","github.com/Ebnhussein/LiteHub",btn("Open",()=>post("link","https://github.com/Ebnhussein/LiteHub"))),
+  row("What's new","",btn("Open",()=>post("link","https://github.com/Ebnhussein/LiteHub/releases"))),
+  row("Report a problem","",btn("Open",()=>post("link","https://github.com/Ebnhussein/LiteHub/issues/new?template=bug_report.md"))),
+)]},
+};
+
+const tabs=[["general","General"],["personalization","Personalization"],["notifications","Notifications"],["downloads","Downloads"],["performance","Performance"],["accounts","Accounts"],["about","About"]];
+function render(state){
+  const same=S&&S.screen===state.screen&&S.arg===state.arg,y=scrollY;
+  S=state;const d=document.documentElement;d.dir=S.rtl?"rtl":"ltr";d.lang=S.lang;d.dataset.theme=S.light?"light":"dark";
+  const tab=S.screen==="account"?"accounts":S.screen,isTab=tabs.some(t=>t[0]===tab);
+  M.replaceChildren(...[isTab?h("nav",{},tabs.map(([k,l])=>h("button",{class:k===tab?"on":"",onclick:()=>post("screen",k)},T(l))),btn("Close",()=>post("close"))):null,
+    ...[(screens[S.screen]||screens.general)()].flat(9)].filter(Boolean));
+  scrollTo(0,same?y:0);
+}
+addEventListener("keydown",e=>{if(e.key==="Escape")post("close");if(e.ctrlKey&&e.key.toLowerCase()==="k"){e.preventDefault();post("close")}});
+post("ready");
+</script>

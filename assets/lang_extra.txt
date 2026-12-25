@@ -1,0 +1,62 @@
+Could not save your accounts.|تعذّر حفظ الحسابات.
+Could not save your settings.|تعذّر حفظ الإعدادات.
+Could not change the Windows startup setting.|تعذّر تغيير إعداد بدء التشغيل.
+Microsoft Edge WebView2 Runtime is missing.|مكوّن WebView2 غير مثبّت.
+Close the other LiteHub first (tray icon, Exit).|أغلق نسخة LiteHub الأخرى أولاً (من أيقونة الشريط ثم خروج).
+Enter a full address that starts with https://|اكتب عنواناً كاملاً يبدأ بـ https://
+That name is empty or already used.|الاسم فارغ أو مستخدم من قبل.
+Use only letters, numbers and dashes.|استخدم حروفاً وأرقاماً وشرطات فقط.
+Type a passcode.|اكتب رمز المرور.
+Type a name.|اكتب اسماً.
+Enter your passcode|اكتب رمز المرور
+New passcode|رمز مرور جديد
+Current passcode|رمز المرور الحالي
+Password for {0}|كلمة مرور {0}
+New password for {0}|كلمة مرور جديدة لـ {0}
+Workspace name|اسم مساحة العمل
+Your {0} address name|اسم عنوانك في {0}
+They do not match.|غير متطابقين.
+Again|مرة أخرى
+Move up|لأعلى
+Move down|لأسفل
+Edit|تعديل
+Show account names|إظهار أسماء الحسابات
+Remove password|إزالة كلمة المرور
+Set password|تعيين كلمة مرور
+Do not disturb: 1 hour|عدم الإزعاج: ساعة
+Do not disturb: Off|عدم الإزعاج: إيقاف
+Until tomorrow|حتى الغد
+Set|تعيين
+Add a WhatsApp account first.|أضف حساب WhatsApp أولاً.
+Could not change the WhatsApp link setting.|تعذّر تغيير إعداد روابط WhatsApp.
+Open this chat in|افتح هذه المحادثة في
+Open the download page?|هل تفتح صفحة التنزيل؟
+The download failed or did not match its checksum.|فشل التنزيل أو لم يطابق البصمة.
+Press the keys...|اضغط المفاتيح...
+Memory used by accounts|الذاكرة المستخدمة للحسابات
+Nothing new.|لا جديد.
+No bookmarks found.|لم توجد مفضّلات.
+Import from a file|استيراد من ملف
+Workspace: All accounts|مساحة العمل: كل الحسابات
+Address|العنوان
+Close|إغلاق
+New...|جديد...
+Asked when LiteHub starts and for locked accounts|يُطلب عند بدء LiteHub وللحسابات المقفلة
+Start with Windows|التشغيل مع ويندوز
+Close button keeps LiteHub running in the tray|زر الإغلاق يُبقي LiteHub يعمل بجوار الساعة
+Open WhatsApp links in LiteHub|فتح روابط WhatsApp في LiteHub
+Badges: Account list|العدّاد: قائمة الحسابات
+Badges: Taskbar|العدّاد: شريط المهام
+Version {0} is available.|الإصدار {0} متاح.
+You have the latest version.|لديك أحدث إصدار.
+Close this pane|إغلاق هذا القسم
+Open a chat first.|افتح محادثة أولاً.
+Show notifications|عرض الإشعارات
+Continue|متابعة
+Accounts in a side bar|الحسابات في شريط جانبي
+Account color|لون الحساب
+Colour the bar with the open account|تلوين الشريط بلون الحساب المفتوح
+Made by|تطوير
+GitHub profile|حسابي على GitHub
+Project on GitHub|المشروع على GitHub
+What's new|الجديد في الإصدارات

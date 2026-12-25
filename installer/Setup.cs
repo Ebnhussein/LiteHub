@@ -77,12 +77,14 @@ static class Setup
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 using (Stream src = e.Open()) using (FileStream dst = File.Create(target)) src.CopyTo(dst);
             }
+        // left behind by LiteHub 1.x when updating over it
+        foreach (string old in new string[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll" }) { try { File.Delete(Path.Combine(dir, old)); } catch (Exception) { } }
         string exe = Path.Combine(dir, App + ".exe");
         string uninstaller = Path.Combine(dir, "Uninstall.exe");
         File.Copy(Assembly.GetExecutingAssembly().Location, uninstaller, true);
         Link(StartMenuLink, exe, dir);
         if (desktop) Link(DesktopLink, exe, dir);
-        string ver = FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+        string ver = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);   // the exe carries no version resource
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", App); k.SetValue("DisplayVersion", ver); k.SetValue("Publisher", "Ahmed Hussein"); k.SetValue("URLInfoAbout", "https://github.com/Ebnhussein/LiteHub");
