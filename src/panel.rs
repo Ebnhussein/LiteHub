@@ -531,7 +531,7 @@ fn account(id: &str, key: &str, value: &str) {
             "keep" => a.keep_alive = flag,
             "external" => a.external_links = flag,
             "locked" => a.locked = flag,
-            "blur" => a.blur = value.parse::<u8>().unwrap_or(0) & 15,
+            "blur" => a.blur = value.parse::<u8>().unwrap_or(0) & 63,
             "zoom" => a.zoom = value.parse::<u16>().unwrap_or(100).clamp(50, 200),
             "ws" => a.workspace = name,
             "dir" => a.download_dir = value.replace(['|', '\r', '\n'], ""),

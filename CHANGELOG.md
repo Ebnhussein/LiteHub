@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2
+- WhatsApp blur has separate choices for the open chat, list previews, names and profile photos.
+- Dragging accounts to reorder them works.
+- WhatsApp blur now covers community names above group chats and your custom list names.
+
 ## 2.2.1
 - Alt+X turns WhatsApp blur on even when none was chosen yet, and the blur switches are also under Settings > Privacy.
 

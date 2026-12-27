@@ -308,11 +308,14 @@ pub fn apply_zoom(id: &str) {
 }
 
 // shortcut: these follow WhatsApp Web's page structure (checked 2026-12-27); update them when it changes.
-const BLUR: [&str; 4] = [
-    "#main [role=row],[data-testid=cell-frame-secondary]",
-    "[data-testid=cell-frame-title],[data-testid=cell-frame-container] img,[data-testid=conversation-info-header],[data-testid=navbar-item-profile-photo] img,img[src*='pps.whatsapp.net']",
+// One entry per bit of `Account::blur`.
+const BLUR: [&str; 6] = [
+    "#main [role=row]",
+    "[data-testid=cell-frame-title],[data-testid=cell-frame-label] span[title],[id^=label_item_],[data-testid=conversation-info-header]",
     "#main [role=row] img:not([data-plain-text]):not([src*='pps.whatsapp.net']),#main video,#main [role=row] canvas",
     "#main footer [contenteditable=true]",
+    "[data-testid=cell-frame-secondary]",
+    "[data-testid=cell-frame-container] img,[data-testid=navbar-item-profile-photo] img,img[src*='pps.whatsapp.net']",
 ];
 
 fn blur_css(mask: u8) -> String {
@@ -350,7 +353,7 @@ pub fn toggle_blur() {
             return false;
         }
         s.blur_off = false;
-        s.tabs.iter_mut().filter(|t| whatsapp(t)).for_each(|t| t.info.blur = 15);
+        s.tabs.iter_mut().filter(|t| whatsapp(t)).for_each(|t| t.info.blur = 63);
         true
     });
     if first_use {

@@ -17,7 +17,7 @@ pub struct Account {
     pub id: String,
     pub workspace: String,
     pub locked: bool,
-    /// WhatsApp blur: 1 messages, 2 names and photos, 4 media, 8 typing box.
+    /// WhatsApp blur: 1 messages, 2 names, 4 media, 8 typing box, 16 list previews, 32 photos.
     pub blur: u8,
     pub zoom: u16, // percent
 }
@@ -92,6 +92,17 @@ fn web_url(url: &str) -> bool {
     ["https://", "http://"].iter().any(|s| u.strip_prefix(s).is_some_and(|r| !r.is_empty() && !r.starts_with('/')))
 }
 
+// Marks a value saved with six bits. Before 2.2.2, 1 also meant list previews and 2 also meant photos.
+const SPLIT: u8 = 64;
+
+fn read_blur(v: u8) -> u8 {
+    if v & SPLIT != 0 {
+        v & 63
+    } else {
+        (v & 15) | ((v & 1) << 4) | ((v & 2) << 4)
+    }
+}
+
 pub fn parse_apps(text: &str) -> Vec<Account> {
     let mut out: Vec<Account> = Vec::new();
     for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
@@ -118,7 +129,7 @@ pub fn parse_apps(text: &str) -> Vec<Account> {
         a.download_dir = get(8).into();
         a.workspace = get(10).into();
         a.locked = get(11) == "1";
-        a.blur = get(12).parse::<u8>().unwrap_or(0) & 15;
+        a.blur = read_blur(get(12).parse::<u8>().unwrap_or(0));
         a.zoom = get(13).parse::<u16>().map_or(100, |z| z.clamp(50, 200));
         out.push(a);
     }
@@ -133,7 +144,7 @@ pub fn format_apps(accounts: &[Account]) -> String {
         s.push_str(&[
             a.name.as_str(), &a.url, b(a.keep_alive), b(a.external_links), &accent, b(a.letter_thumb),
             b(a.notify), b(a.badge), &a.download_dir, &a.id, &a.workspace, b(a.locked),
-            &a.blur.to_string(), &a.zoom.to_string(),
+            &(a.blur | SPLIT).to_string(), &a.zoom.to_string(),
         ]
         .join("|"));
         s.push_str("\r\n");
@@ -338,6 +349,11 @@ mod tests {
         let stored = hash_pass("x").unwrap();
         let (s, h) = stored.split_once('|').unwrap();
         assert!(check_pass("x", s, h));
+    }
+
+    #[test]
+    fn old_blur_keeps_its_reach() {
+        assert_eq!((read_blur(1), read_blur(2), read_blur(15), read_blur(1 | SPLIT)), (17, 34, 63, 1));
     }
 
     #[test]

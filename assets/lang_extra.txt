@@ -68,8 +68,10 @@ Lock when the PC is idle|القفل عند ترك الجهاز
 Set a passcode first|عيّن رمز مرور أولاً
 Blur is chosen per WhatsApp account, under Accounts. Alt+X switches it off and on.|التغبيش يُختار لكل حساب WhatsApp من «الحسابات». Alt+X يوقفه ويشغّله.
 Blur (hover to reveal, Alt+X to switch)|التغبيش (مرّر الماوس للإظهار، Alt+X للتبديل)
-Messages|الرسائل
-Names and photos|الأسماء والصور
+Messages in the open chat|رسائل الشات المفتوح
+Previews in the chat list|آخر رسالة في قايمة الشاتات
+Names|الأسماء
+Profile photos|صور البروفايل
 Photos and videos|الصور والفيديو
 Typing box|خانة الكتابة
 Zoom|التكبير

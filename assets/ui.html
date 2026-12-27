@@ -21,6 +21,7 @@ input[type=text],input[type=password],input[type=search]{width:100%;min-width:0}
 .card{background:var(--card);border-radius:14px;overflow:hidden}
 .row,.item{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:56px;border-block-end:1px solid var(--line)}
 .row:last-child,.item:last-child{border:0}
+.drag{cursor:grab;user-select:none}
 .item{width:100%;background:none;border-width:0 0 1px;border-radius:0;text-align:start}
 .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 .sub{color:var(--sub);font-size:13px}
@@ -72,7 +73,7 @@ function filterList(placeholder,items,render){
 }
 
 const isWhatsApp=u=>host(u)==="web.whatsapp.com";
-const blurRows=a=>[[1,"Messages"],[2,"Names and photos"],[4,"Photos and videos"],[8,"Typing box"]].map(([bit,title])=>row(title,"",h("input",{type:"checkbox",checked:!!(a.blur&bit),ariaLabel:T(title),onchange:e=>post("account",a.id,"blur",e.target.checked?a.blur|bit:a.blur&~bit)})));
+const blurRows=a=>[[1,"Messages in the open chat"],[16,"Previews in the chat list"],[2,"Names"],[32,"Profile photos"],[4,"Photos and videos"],[8,"Typing box"]].map(([bit,title])=>row(title,"",h("input",{type:"checkbox",checked:!!(a.blur&bit),ariaLabel:T(title),onchange:e=>post("account",a.id,"blur",e.target.checked?a.blur|bit:a.blur&~bit)})));
 const screens={
 switcher(){
   const items=S.accounts.filter(a=>a.shown).map(a=>({text:a.name,icon:icon(a.name,a.url,a.color,a.letter),hint:a.unread?T("{0} new",a.unread):a.ws,run:()=>post("open",a.id)}));
@@ -182,7 +183,7 @@ import(){
   draw();
   return[h("h1",{},T("Import accounts")),h("div",{class:"actions"},h("label",{},T("Import from a file")+" "),file),h("h2",{}),out];
 },
-accounts(){let drag=-1;return[card(S.accounts.map((a,i)=>h("div",{class:"row",draggable:true,ondragstart:e=>{drag=i;e.dataTransfer.setData("text",a.id)},ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();if(drag>=0&&drag!==i)post("move",S.accounts[drag].id,i-drag)}},icon(a.name,a.url,a.color,a.letter),h("div",{class:"grow"},a.name,h("div",{class:"sub",dir:"ltr"},host(a.url))),
+accounts(){let drag=-1;return[card(S.accounts.map((a,i)=>h("div",{class:"row drag",onpointerdown:e=>{drag=e.target.closest("button")?-1:i},onpointerup:()=>{if(drag>=0&&drag!==i)post("move",S.accounts[drag].id,i-drag);drag=-1}},icon(a.name,a.url,a.color,a.letter),h("div",{class:"grow"},a.name,h("div",{class:"sub",dir:"ltr"},host(a.url))),
   h("button",{ariaLabel:T("Move up"),disabled:i===0,onclick:()=>post("move",a.id,"-1")},"▲"),
   h("button",{ariaLabel:T("Move down"),disabled:i===S.accounts.length-1,onclick:()=>post("move",a.id,"1")},"▼"),
   btn("Edit",()=>post("screen","account",a.id))))),S.settings.undo?h("div",{class:"actions"},h("button",{onclick:()=>post("undo")},T("Undo removing {0}",S.settings.undo))):null,h("div",{class:"actions"},btn("Add account",()=>post("screen","add"),"primary"),btn("Import accounts",()=>post("screen","import")))]},
