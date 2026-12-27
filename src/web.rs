@@ -341,8 +341,22 @@ pub fn apply_blur(id: &str) {
     }
 }
 
+/// Alt+X. With no blur chosen anywhere it turns everything on, so the key never looks dead.
 pub fn toggle_blur() {
-    app::write(|s| s.blur_off = !s.blur_off);
+    let first_use = app::write(|s| {
+        let whatsapp = |t: &app::Tab| store::host(&t.info.url) == "web.whatsapp.com";
+        if s.tabs.iter().any(|t| whatsapp(t) && t.info.blur != 0) {
+            s.blur_off = !s.blur_off;
+            return false;
+        }
+        s.blur_off = false;
+        s.tabs.iter_mut().filter(|t| whatsapp(t)).for_each(|t| t.info.blur = 15);
+        true
+    });
+    if first_use {
+        app::save_accounts();
+        panel::send_state("");
+    }
     views().iter().for_each(|(id, _)| apply_blur(id));
 }
 

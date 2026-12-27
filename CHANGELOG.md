@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.1
+- Alt+X turns WhatsApp blur on even when none was chosen yet, and the blur switches are also under Settings > Privacy.
+
 ## 2.2.0
 - Updates are installed only when signed with the author's key, not just when the checksum matches.
 

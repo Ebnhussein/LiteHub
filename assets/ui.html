@@ -71,6 +71,8 @@ function filterList(placeholder,items,render){
   return[q,h("div",{class:"err"}),box];
 }
 
+const isWhatsApp=u=>host(u)==="web.whatsapp.com";
+const blurRows=a=>[[1,"Messages"],[2,"Names and photos"],[4,"Photos and videos"],[8,"Typing box"]].map(([bit,title])=>row(title,"",h("input",{type:"checkbox",checked:!!(a.blur&bit),ariaLabel:T(title),onchange:e=>post("account",a.id,"blur",e.target.checked?a.blur|bit:a.blur&~bit)})));
 const screens={
 switcher(){
   const items=S.accounts.filter(a=>a.shown).map(a=>({text:a.name,icon:icon(a.name,a.url,a.color,a.letter),hint:a.unread?T("{0} new",a.unread):a.ws,run:()=>post("open",a.id)}));
@@ -140,11 +142,11 @@ notifications(){const s=S.settings;return[card(
   select("QuietFrom","Quiet hours from",s.quietFrom,hours,"No notifications between these hours; the same hour twice turns it off"),
   select("QuietTo","Quiet hours to",s.quietTo,hours),
 )]},
-privacy(){const s=S.settings;return[card(
+privacy(){const s=S.settings;const wa=S.accounts.filter(a=>isWhatsApp(a.url));return[card(
   toggle("HideCapture","Hide LiteHub from screen sharing and screenshots","",s.hideCapture),
   toggle("PanicOn","Alt+Q hides LiteHub at once","It also locks it when a passcode is set",s.panicOn),
   select("AutoLock","Lock when the PC is idle",s.autoLock,[[0,T("Off")],[1,"1 min"],[5,"5 min"],[15,"15 min"],[30,"30 min"],[60,"60 min"]],s.hasPass?"":"Set a passcode first"),
-),h("div",{class:"sub"},T("Blur is chosen per WhatsApp account, under Accounts. Alt+X switches it off and on."))]},
+),wa.map(a=>[h("h2",{},a.name+" · "+T("Blur (hover to reveal, Alt+X to switch)")),card(blurRows(a))])]},
 downloads(){const s=S.settings;return[card(
   row("Download folder",s.downloadDir||"Default",btn("Browse",()=>post("folder","")),s.downloadDir?btn("Reset",()=>post("set","DownloadDir","")):null),
   row("Open downloads folder","",btn("Open",()=>post("open_downloads"))),
@@ -188,15 +190,14 @@ account(){
   const a=S.accounts.find(x=>x.id===S.arg);if(!a)return screens.accounts();
   const sw=(k,title,on)=>row(title,"",h("input",{type:"checkbox",checked:on,ariaLabel:T(title),onchange:e=>post("account",a.id,k,e.target.checked?"1":"0")}));
   const name=h("input",{type:"text",value:a.name,ariaLabel:T("Name"),onchange:e=>post("account",a.id,"name",e.target.value)});
-  const wa=/(^|\.)whatsapp\.com$/.test(host(a.url));
-  const blur=(bit,title)=>row(title,"",h("input",{type:"checkbox",checked:!!(a.blur&bit),ariaLabel:T(title),onchange:e=>post("account",a.id,"blur",e.target.checked?a.blur|bit:a.blur&~bit)}));
+  const wa=isWhatsApp(a.url);
   const zoom=row("Zoom","",h("select",{ariaLabel:T("Zoom"),onchange:e=>post("account",a.id,"zoom",e.target.value)},[75,90,100,110,125,150,175].map(z=>h("option",{value:z,selected:z===a.zoom},z+"%"))));
   return[h("h2",{},T("Name")),name,h("div",{class:"sub",dir:"ltr"},host(a.url)),h("div",{class:"err"},T(S.error)),
     h("h2",{},T("Account color")),h("div",{class:"actions"},S.swatches.map(c=>{const b=h("button",{class:"sw"+(a.color===c?" on":""),ariaLabel:hex(c),onclick:()=>post("account",a.id,"accent",c)});b.style.background=hex(c);return b})),
     h("h2",{},a.name),card(sw("letter","Letter icon",a.letter),sw("notify","Receive notifications",a.notify),sw("badge","Badges",a.badge),sw("keep","Keep running",a.keep),sw("external","Open links in default browser",a.external),sw("locked","Lock with passcode",a.locked),
       row("Workspace","",h("select",{ariaLabel:T("Workspace"),onchange:e=>post(e.target.value==="\u0002"?"new_workspace":"account",a.id,"ws",e.target.value)},[["",T("No workspace")],...S.workspaces.map(w=>[w,w]),["\u0002",T("New...")]].map(([v,l])=>h("option",{value:v,selected:v===a.ws},l)))),
       row("Download folder",a.dir||"Default",btn("Browse",()=>post("folder",a.id)),a.dir?btn("Reset",()=>post("account",a.id,"dir","")):null)),
-    wa?[h("h2",{},T("Blur (hover to reveal, Alt+X to switch)")),card(blur(1,"Messages"),blur(2,"Names and photos"),blur(4,"Photos and videos"),blur(8,"Typing box"))]:null,
+    wa?[h("h2",{},T("Blur (hover to reveal, Alt+X to switch)")),card(blurRows(a))]:null,
     h("h2",{}),card(zoom),
     h("div",{class:"actions"},btn("Open",()=>post("open",a.id),"primary"),btn("Remove",()=>post("remove",a.id),"danger"))];
 },
