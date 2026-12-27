@@ -227,7 +227,10 @@ impl Paths {
 /// Write through a temp file so a crash cannot leave half a file.
 pub fn write_atomic(file: &Path, text: &str) -> std::io::Result<()> {
     let tmp = file.with_extension("tmp");
-    std::fs::write(&tmp, text)?;
+    let mut f = std::fs::File::create(&tmp)?;
+    std::io::Write::write_all(&mut f, text.as_bytes())?;
+    f.sync_all()?; // else a power cut can leave the renamed file empty, and the passcode gone
+    drop(f);
     std::fs::rename(&tmp, file)
 }
 

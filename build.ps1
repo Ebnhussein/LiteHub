@@ -27,6 +27,10 @@ Set-Content target\SetupInfo.cs "[assembly: System.Reflection.AssemblyVersion(""
 $setup = "dist\LiteHub-$ver-Setup.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:assets\logo.ico "/out:$setup" "/resource:$payload,payload.zip" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll installer\Setup.cs target\SetupInfo.cs
 if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /main:SetupTest /out:target\setup-test.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll installer\Setup.cs installer\SetupTest.cs
+if ($LASTEXITCODE -ne 0) { throw 'csc failed (setup test)' }
+& target\setup-test.exe
+if ($LASTEXITCODE -ne 0) { throw 'setup test failed' }
 Copy-Item $setup dist\LiteHub-Setup.exe -Force   # fixed name for releases/latest/download/LiteHub-Setup.exe
 foreach ($f in $setup, "dist\LiteHub-$ver-portable.zip") {
     "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" | Set-Content "$f.sha256" -Encoding ascii

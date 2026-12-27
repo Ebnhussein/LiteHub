@@ -99,7 +99,12 @@ pub fn run() -> Result<()> {
 
         std::fs::create_dir_all(&dir)?;
         store::migrate_preview(&PATHS)?;
-        let mut settings = Settings::parse(&std::fs::read_to_string(dir.join("settings.txt")).unwrap_or_default());
+        // Defaults only when there is no file: an unreadable one must not drop the passcode.
+        let text = match std::fs::read_to_string(dir.join("settings.txt")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            text => text.unwrap_or_default(),
+        };
+        let mut settings = Settings::parse(&text);
         if settings.has_ws_pass(&settings.workspace) {
             settings.workspace.clear(); // never start inside a protected workspace
         }

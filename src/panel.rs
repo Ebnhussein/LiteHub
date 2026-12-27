@@ -1,7 +1,7 @@
 //! Settings, add account, search and passcode screens: one local HTML page in a view that only exists while open.
 
 use std::cell::RefCell;
-use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebMessageReceivedEventHandler, take_pwstr};
+use webview2_com::{Microsoft::Web::WebView2::Win32::*, NavigationStartingEventHandler, WebMessageReceivedEventHandler, take_pwstr};
 use windows::{core::*, Win32::Foundation::*, Win32::UI::WindowsAndMessaging::*};
 
 use crate::app::{self, PATHS};
@@ -128,6 +128,21 @@ fn attach(c: ICoreWebView2Controller) -> Result<()> {
             w!("litehub.icons"), &HSTRING::from(icons.as_os_str()), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
         )?;
         let mut token = 0i64;
+        // Only our own page may ever run here: it can change settings and remove accounts.
+        c.cast::<ICoreWebView2Controller4>()?.SetAllowExternalDrop(false)?;
+        web.add_NavigationStarting(
+            &NavigationStartingEventHandler::create(Box::new(|_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut p = PWSTR::null();
+                args.Uri(&mut p)?;
+                let uri = take_pwstr(p);
+                if !uri.starts_with("data:") && uri != "about:blank" {
+                    args.SetCancel(true)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
         web.add_WebMessageReceived(
             &WebMessageReceivedEventHandler::create(Box::new(|_, args| {
                 let Some(args) = args else { return Ok(()) };
@@ -500,7 +515,10 @@ fn forgot() {
     if shell::message(&warning, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES {
         return;
     }
-    web::wipe_logins();
+    if !web::wipe_logins() {
+        // stay locked: some logins are still on disk
+        return send_state("Some logins could not be deleted. Restart the PC and try again.");
+    }
     app::write(|s| {
         s.settings.set_passcode("");
         s.locked = false;

@@ -1,3 +1,4 @@
+Some logins could not be deleted. Restart the PC and try again.|تعذّر حذف بعض بيانات الدخول. أعد تشغيل الجهاز وحاول مرة أخرى.
 Could not save your accounts.|تعذّر حفظ الحسابات.
 Could not save your settings.|تعذّر حفظ الإعدادات.
 Could not change the Windows startup setting.|تعذّر تغيير إعداد بدء التشغيل.

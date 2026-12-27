@@ -85,6 +85,15 @@ impl State {
         t.info.locked && self.settings.has_pass() && !self.unlocked_accounts.contains(&t.info.id)
     }
 
+    /// What must be typed before this account may be shown.
+    pub fn gate(&self, t: &Tab) -> Option<panel::Ask> {
+        if self.ws_locked(&t.info.workspace) {
+            Some(panel::Ask::EnterWorkspace(t.info.workspace.clone()))
+        } else {
+            self.needs_passcode(t).then(|| panel::Ask::UnlockAccount(t.info.id.clone()))
+        }
+    }
+
     pub fn workspaces(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         let current = [&self.settings.workspace];
@@ -177,7 +186,12 @@ pub fn save_inbox() {
 }
 
 pub fn add_inbox(account: &str, title: &str, body: &str) {
-    let e = Entry { ticks: now_ticks(), read: false, account: account.into(), title: title.into(), body: body.into() };
+    // A locked account's messages are not listed or written to disk.
+    let private = read(|s| {
+        s.tab(account).is_some_and(|t| t.info.locked || s.settings.has_ws_pass(&t.info.workspace))
+    });
+    let (title, body) = if private { (String::new(), tr("New message")) } else { (title.to_string(), body.to_string()) };
+    let e = Entry { ticks: now_ticks(), read: false, account: account.into(), title, body };
     write(|s| {
         s.inbox.insert(0, e);
         s.inbox.truncate(inbox::MAX);
@@ -207,9 +221,9 @@ pub fn add_pane(id: &str) {
         }
         let free = |x: &str| !s.split.iter().any(|p| p == x);
         let next = if free(id) {
-            s.tab(id).filter(|t| !s.needs_passcode(t)).map(|t| t.info.id.clone())
+            s.tab(id).filter(|t| s.gate(t).is_none()).map(|t| t.info.id.clone())
         } else {
-            let mut left: Vec<&Tab> = s.visible().into_iter().filter(|t| free(&t.info.id) && !s.needs_passcode(t)).collect();
+            let mut left: Vec<&Tab> = s.visible().into_iter().filter(|t| free(&t.info.id) && s.gate(t).is_none()).collect();
             left.sort_by_key(|t| t.view.is_none());
             left.first().map(|t| t.info.id.clone())
         };
@@ -257,11 +271,11 @@ pub fn refresh() {
 
 /// Shows an account, asking for its passcode first when it is locked.
 pub fn activate(id: &str) {
-    let found = read(|s| s.tab(id).map(|t| s.needs_passcode(t)));
+    let found = read(|s| s.tab(id).map(|t| s.gate(t)));
     match found {
         None => {}
-        Some(true) => panel::ask(panel::Ask::UnlockAccount(id.into())),
-        Some(false) => {
+        Some(Some(ask)) => panel::ask(ask),
+        Some(None) => {
             write(|s| {
                 let previous = s.active.clone();
                 if let Some(t) = s.tab_mut(&previous) {
@@ -345,7 +359,11 @@ pub fn add_account(name: &str, url: &str, keep_alive: bool, external_links: bool
 }
 
 pub fn remove_account(id: &str) {
-    let Some(name) = read(|s| s.tab(id).map(|t| t.info.name.clone())) else { return };
+    let Some((name, gate)) = read(|s| s.tab(id).map(|t| (t.info.name.clone(), s.gate(t)))) else { return };
+    // Otherwise removing and adding it again would open its saved login without the passcode.
+    if let Some(ask) = gate {
+        return panel::ask(ask);
+    }
     let ask = format!("{}\n{}", tr("Remove {0}?").replace("{0}", &name), tr("Also delete its saved login and data from this PC?"));
     let answer = shell::message(&ask, MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3);
     if answer != IDYES && answer != IDNO {
@@ -376,4 +394,24 @@ pub fn move_account(id: &str, by: i32) {
     });
     save_accounts();
     refresh();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locked_accounts_ask_first() {
+        let mut s = State::default();
+        let mut a = Account::new("A", "https://a.example", "a".into());
+        (a.locked, a.workspace) = (true, "Work".into());
+        s.tabs.push(Tab::new(a));
+        assert!(s.gate(&s.tabs[0]).is_none()); // no passcode or password set yet
+        assert!(s.settings.set_passcode("1") && s.settings.set_ws_pass("Work", "2"));
+        assert!(matches!(s.gate(&s.tabs[0]), Some(panel::Ask::EnterWorkspace(_))));
+        s.unlocked_ws.insert("Work".into());
+        assert!(matches!(s.gate(&s.tabs[0]), Some(panel::Ask::UnlockAccount(_))));
+        s.unlocked_accounts.insert("a".into());
+        assert!(s.gate(&s.tabs[0]).is_none());
+    }
 }

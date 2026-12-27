@@ -53,7 +53,7 @@ static class Setup
         }
     }
 
-    // Uninstall deletes the whole folder, so never install straight into a folder that already holds other files:
+    // Never install straight into a folder that already holds other files:
     // an existing LiteHub install (update) or an empty folder is used as it is, anything else gets a "LiteHub" subfolder.
     public static string SafeDir(string dir)
     {
@@ -134,6 +134,34 @@ static class Setup
         }
     }
 
+    // Deletes only the named files under dir, then the folders that left empty. Anything else stays.
+    public static void RemoveFiles(string dir, System.Collections.Generic.IEnumerable<string> names, string skip)
+    {
+        string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+        var folders = new System.Collections.Generic.List<string>();
+        foreach (string name in names)
+        {
+            string f = Path.GetFullPath(Path.Combine(root, name));
+            if (!f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+            for (string d = Path.GetDirectoryName(f); d.Length > root.Length; d = Path.GetDirectoryName(d)) if (!folders.Contains(d)) folders.Add(d);
+            if (f.Equals(skip, StringComparison.OrdinalIgnoreCase) || f.EndsWith("\\")) continue;
+            try { File.Delete(f); } catch (Exception) { }
+        }
+        folders.Sort(delegate(string a, string b) { return b.Length - a.Length; });   // deepest first
+        folders.Add(root);
+        foreach (string d in folders) { try { Directory.Delete(d, false); } catch (Exception) { } }   // fails unless empty
+    }
+
+    // What Install put there: the payload, plus Uninstall.exe.
+    static System.Collections.Generic.List<string> Installed()
+    {
+        var names = new System.Collections.Generic.List<string> { "Uninstall.exe" };
+        using (Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
+        using (ZipArchive zip = new ZipArchive(res))
+            foreach (ZipArchiveEntry e in zip.Entries) names.Add(e.FullName);
+        return names;
+    }
+
     static int Uninstall(bool silent)
     {
         string dir = null;
@@ -150,15 +178,16 @@ static class Setup
         foreach (string f in new string[] { StartMenuLink, DesktopLink }) { try { if (LinkInto(f, dir)) File.Delete(f); } catch (Exception) { } }   // only our own shortcuts
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
         try { Unregister(dir); } catch (Exception) { }
-        if (wipe) { try { Directory.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), App), true); } catch (Exception) { } }
-        // this exe lives in the folder being removed: let a helper delete it once we have exited
-        string me = Assembly.GetExecutingAssembly().Location;
-        if (me.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase))
+        if (wipe)
         {
-            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) { if (!f.Equals(me, StringComparison.OrdinalIgnoreCase)) { try { File.Delete(f); } catch (Exception) { } } }
-            Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + dir + "\"") { CreateNoWindow = true, UseShellExecute = false });
+            try { Directory.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), App), true); } catch (Exception) { }
+            if (File.Exists(Path.Combine(dir, "portable.txt"))) { try { Directory.Delete(Path.Combine(dir, "data"), true); File.Delete(Path.Combine(dir, "portable.txt")); } catch (Exception) { } }
         }
-        else try { Directory.Delete(dir, true); } catch (Exception) { }
+        // this exe lives in the folder being cleared: let a helper delete it once we have exited
+        string me = Assembly.GetExecutingAssembly().Location;
+        RemoveFiles(dir, Installed(), me);
+        if (me.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase))
+            Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & del /f /q \"" + me + "\" & rmdir \"" + dir + "\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
         if (!silent) using (SetupDialog done = new SetupDialog(App + " removed", App + " was removed from this PC." + (wipe ? "" : Environment.NewLine + "Your accounts and settings were kept for a later install."), null, "Close", null)) done.ShowDialog();
         return 0;
     }

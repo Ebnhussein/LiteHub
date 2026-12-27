@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.3
+- Uninstall removes only LiteHub's own files, never other files in the same folder.
+- A notification can no longer open an account in a password-protected workspace without the password.
+- Removing a locked account asks for the passcode first, and "Forgot passcode" deletes every saved login.
+- A settings file that cannot be read no longer drops the passcode.
+- Messages of locked accounts are not stored in the inbox.
+
 ## 2.0.2
 - Opening LiteHub again while it is in the tray no longer shows a blank page.
 

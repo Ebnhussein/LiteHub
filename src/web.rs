@@ -368,17 +368,22 @@ fn drag_event(c: &ICoreWebView2Controller, kind: &str, rest: &str) {
     }
 }
 
-/// Deletes every account's login; only valid while no account view exists.
-pub fn wipe_logins() {
+/// Deletes every account's login; only valid while no account view exists. False when something is left.
+pub fn wipe_logins() -> bool {
     let marker = PATHS.data.join("reset.pending");
     let _ = std::fs::write(&marker, "");
-    let ids: Vec<String> = app::read(|s| s.tabs.iter().map(|t| t.info.id.clone()).collect());
+    // Every profile on disk, also those of removed accounts that kept their login. Not the panel's own.
     let mut done = true;
-    for id in ids {
-        let folder = PATHS.profiles().join("EBWebView").join(format!("WV2Profile_{}", store::profile_name(&id)));
-        if folder.exists() {
-            done &= std::fs::remove_dir_all(folder).is_ok();
+    match std::fs::read_dir(PATHS.profiles().join("EBWebView")) {
+        Ok(dirs) => {
+            for d in dirs.flatten() {
+                let name = d.file_name().to_string_lossy().to_ascii_lowercase();
+                if name.starts_with("wv2profile_") && name != "wv2profile_litehub.ui" {
+                    done &= std::fs::remove_dir_all(d.path()).is_ok();
+                }
+            }
         }
+        Err(e) => done = e.kind() == std::io::ErrorKind::NotFound,
     }
     let inbox = PATHS.data.join("inbox.txt");
     done &= !inbox.exists() || std::fs::remove_file(inbox).is_ok();
@@ -386,6 +391,7 @@ pub fn wipe_logins() {
     if done {
         let _ = std::fs::remove_file(marker); // otherwise retried at the next start
     }
+    done
 }
 
 pub fn apply_theme() {
