@@ -53,7 +53,7 @@ Your accounts, logins and settings live in `%LOCALAPPDATA%\LiteHub` (portable: t
 - Logins stay on your PC, one separate browser profile per account.
 - Passcodes and workspace passwords lock LiteHub's own window; they do not encrypt the login files on disk (Windows account protection and disk encryption such as BitLocker do that).
 - The inbox keeps notification text (message previews) in `%LOCALAPPDATA%\LiteHub\inbox.txt` unless you turn "Remember inbox" off; locked accounts store no text.
-- Update check: at start-up and every few hours LiteHub asks GitHub's public "latest release" address whether a newer version exists (nothing about you is sent). It then asks you before downloading; the installer is verified against its published SHA256. Turn it off in Settings > About > Automatic updates; "Check" there runs it on demand. The address is `UpdateUrl=` in `settings.txt`.
+- Update check: at start-up and every few hours LiteHub asks GitHub's public "latest release" address whether a newer version exists (nothing about you is sent). It then asks you before downloading; the installer is verified against its published SHA256 and the author's signature. Turn it off in Settings > About > Automatic updates; "Check" there runs it on demand. The address is `UpdateUrl=` in `settings.txt`.
 - The passcode is stored as a salted PBKDF2 hash, never in clear text.
 - It does not read your messages; the web apps run exactly as in a normal browser.
 - The web engine is Microsoft's Edge WebView2, which follows your Windows diagnostic-data settings; LiteHub itself sends nothing.
@@ -68,7 +68,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1   (portable zip and Setup exe
 ```
 
 Publishing an update: raise `version` in `Cargo.toml`, commit, then push a tag such as `v2.0.1`. GitHub Actions
-builds and publishes the release, and installed copies offer it to their users.
+builds and publishes the release.
+Then run `sign.ps1 -Version 2.0.1` and add the `.sig` file it writes to the release: installed copies ignore a release without it.
 
 | Path | What it is |
 |------|-----------|

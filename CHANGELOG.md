@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.0
+- Updates are installed only when signed with the author's key, not just when the checksum matches.
+
 ## 2.1.0
 - WhatsApp blur, chosen per account: messages, names and photos, media, typing box. Hover to reveal, Alt+X to switch.
 - Privacy settings: hide LiteHub from screen sharing, Alt+Q to hide it at once, lock when the PC is idle.
