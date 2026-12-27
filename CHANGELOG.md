@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.2
+- Opening LiteHub again while it is in the tray no longer shows a blank page.
+
 ## 2.0.1
 - The tray icon is named "LiteHub" again, without the unread number beside it.
 

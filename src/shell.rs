@@ -1288,7 +1288,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 repaint();
                 panel::send_state("");
             }
-            m if m != 0 && m == OPEN_LINK.get() => open_link(),
+            // Sent by a second launch once its ShowWindow has returned. Laying out on WM_SHOWWINDOW
+            // ran before the window counted as visible and left the page hidden (blank).
+            m if m != 0 && m == OPEN_LINK.get() => {
+                web::layout();
+                open_link();
+            }
             WM_TIMER if wp.0 == TIMER_SWEEP => {
                 web::sweep();
                 web::enforce_memory_cap();
@@ -1326,14 +1331,6 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 }
                 _ => {}
             },
-            // A second launch shows the hidden window without going through the tray.
-            WM_SHOWWINDOW => {
-                let r = DefWindowProcW(hwnd, msg, wp, lp);
-                if wp.0 != 0 {
-                    let _ = PostMessageW(Some(hwnd), WM_SIZE, WPARAM(0), LPARAM(0));
-                }
-                return r;
-            }
             // Closing hides to the tray so notifications keep arriving, unless the setting says to quit.
             WM_CLOSE => {
                 save_state(hwnd);
