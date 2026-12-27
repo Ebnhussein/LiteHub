@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+- WhatsApp blur, chosen per account: messages, names and photos, media, typing box. Hover to reveal, Alt+X to switch.
+- Privacy settings: hide LiteHub from screen sharing, Alt+Q to hide it at once, lock when the PC is idle.
+- Quiet hours for notifications.
+- Zoom per account, drag to reorder accounts, undo after removing one.
+- Save and restore accounts and settings (logins and passcodes are not included).
+- Arabic search ignores hamza, taa marbuta and alef maqsura.
+
 ## 2.0.3
 - Uninstall removes only LiteHub's own files, never other files in the same folder.
 - A notification can no longer open an account in a password-protected workspace without the password.

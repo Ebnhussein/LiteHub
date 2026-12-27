@@ -17,6 +17,9 @@ pub struct Account {
     pub id: String,
     pub workspace: String,
     pub locked: bool,
+    /// WhatsApp blur: 1 messages, 2 names and photos, 4 media, 8 typing box.
+    pub blur: u8,
+    pub zoom: u16, // percent
 }
 
 impl Account {
@@ -34,6 +37,8 @@ impl Account {
             id,
             workspace: String::new(),
             locked: false,
+            blur: 0,
+            zoom: 100,
         }
     }
 
@@ -113,6 +118,8 @@ pub fn parse_apps(text: &str) -> Vec<Account> {
         a.download_dir = get(8).into();
         a.workspace = get(10).into();
         a.locked = get(11) == "1";
+        a.blur = get(12).parse::<u8>().unwrap_or(0) & 15;
+        a.zoom = get(13).parse::<u16>().map_or(100, |z| z.clamp(50, 200));
         out.push(a);
     }
     out
@@ -126,6 +133,7 @@ pub fn format_apps(accounts: &[Account]) -> String {
         s.push_str(&[
             a.name.as_str(), &a.url, b(a.keep_alive), b(a.external_links), &accent, b(a.letter_thumb),
             b(a.notify), b(a.badge), &a.download_dir, &a.id, &a.workspace, b(a.locked),
+            &a.blur.to_string(), &a.zoom.to_string(),
         ]
         .join("|"));
         s.push_str("\r\n");
@@ -339,6 +347,9 @@ mod tests {
         assert_eq!(a.len(), 2);
         assert!(a[0].keep_alive && a[0].locked && !a[0].badge && a[0].workspace == "Work");
         assert!(a[1].notify && a[1].badge && !a[1].keep_alive && a[1].id == "Short");
+        assert_eq!(parse_apps(&format_apps(&a)), a);
+        let mut a = a;
+        (a[0].blur, a[0].zoom) = (5, 125);
         assert_eq!(parse_apps(&format_apps(&a)), a);
     }
 

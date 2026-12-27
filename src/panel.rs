@@ -6,7 +6,7 @@ use windows::{core::*, Win32::Foundation::*, Win32::UI::WindowsAndMessaging::*};
 
 use crate::app::{self, PATHS};
 use crate::i18n;
-use crate::{icons, inbox, links, shell, store, web};
+use crate::{backup, icons, inbox, links, shell, store, web};
 
 const CATALOG: &str = include_str!("../assets/catalog.tsv");
 const SWATCHES: [u32; 16] = [
@@ -17,6 +17,8 @@ const SWATCHES: [u32; 16] = [
 #[derive(Clone)]
 pub enum Ask {
     Launch,
+    /// Locked again while running: no "forgot", and cancelling only hides the window.
+    Relock,
     UnlockAccount(String),
     EnterWorkspace(String),
     SetPasscode { then_lock: String },
@@ -187,7 +189,7 @@ fn list(items: impl Iterator<Item = String>) -> String {
 
 fn ask_json(what: &Ask) -> String {
     let (title, name, secret, twice) = match what {
-        Ask::Launch => ("Enter your passcode", String::new(), true, false),
+        Ask::Launch | Ask::Relock => ("Enter your passcode", String::new(), true, false),
         Ask::UnlockAccount(id) => ("Enter your passcode", app::read(|s| s.tab(id).map(|t| t.info.name.clone())).unwrap_or_default(), true, false),
         Ask::EnterWorkspace(w) => ("Password for {0}", w.clone(), true, false),
         Ask::SetPasscode { .. } => ("New passcode", String::new(), true, true),
@@ -254,8 +256,8 @@ fn state_json(screen: &str, arg: &str, ask: Option<&Ask>, error: &str) -> String
             let a = &t.info;
             // Accounts of a locked workspace are not listed at all.
             format!(
-                "{{\"id\":{},\"name\":{},\"url\":{},\"color\":{},\"letter\":{},\"notify\":{},\"badge\":{},\"keep\":{},\"external\":{},\"locked\":{},\"ws\":{},\"dir\":{},\"unread\":{},\"loaded\":{},\"shown\":{},\"hidden\":{}}}",
-                json_str(&a.id), json_str(&a.name), json_str(&a.url), a.color(), a.letter_thumb, a.notify, a.badge,
+                "{{\"blur\":{},\"zoom\":{},\"id\":{},\"name\":{},\"url\":{},\"color\":{},\"letter\":{},\"notify\":{},\"badge\":{},\"keep\":{},\"external\":{},\"locked\":{},\"ws\":{},\"dir\":{},\"unread\":{},\"loaded\":{},\"shown\":{},\"hidden\":{}}}",
+                a.blur, a.zoom, json_str(&a.id), json_str(&a.name), json_str(&a.url), a.color(), a.letter_thumb, a.notify, a.badge,
                 a.keep_alive, a.external_links, a.locked, json_str(&a.workspace), json_str(&a.download_dir),
                 t.unread, t.view.is_some(), shown.contains(&a.id.as_str()), s.ws_locked(&a.workspace)
             )
@@ -280,7 +282,9 @@ fn state_json(screen: &str, arg: &str, ask: Option<&Ask>, error: &str) -> String
         let memory = if screen == "performance" { web::memory_mb() } else { 0 };
         let sources = if screen == "import" { bookmark_sources() } else { "[]".into() };
         let settings = format!(
-            "{{\"theme\":{},\"startup\":{},\"closeToTray\":{},\"hotkeyOn\":{},\"hotkey\":{},\"hasPass\":{},\"lang\":{},\"railWide\":{},\"notify\":{},\"hideBody\":{},\"badgeList\":{},\"dnd\":{dnd},\"downloadDir\":{},\"version\":{},\"memCap\":{},\"linkWa\":{},\"linkAcct\":{},\"autoUpdate\":{},\"keepInbox\":{},\"badgeTaskbar\":{},\"update\":{},\"leftNav\":{},\"colorful\":{},\"installed\":{}}}",
+            "{{\"hideCapture\":{},\"autoLock\":{},\"panicOn\":{},\"quietFrom\":{},\"quietTo\":{},\"undo\":{},\"theme\":{},\"startup\":{},\"closeToTray\":{},\"hotkeyOn\":{},\"hotkey\":{},\"hasPass\":{},\"lang\":{},\"railWide\":{},\"notify\":{},\"hideBody\":{},\"badgeList\":{},\"dnd\":{dnd},\"downloadDir\":{},\"version\":{},\"memCap\":{},\"linkWa\":{},\"linkAcct\":{},\"autoUpdate\":{},\"keepInbox\":{},\"badgeTaskbar\":{},\"update\":{},\"leftNav\":{},\"colorful\":{},\"installed\":{}}}",
+            c.hide_capture, c.auto_lock, c.panic_on, c.quiet_from, c.quiet_to,
+            json_str(s.removed.as_ref().map_or("", |r| r.1.name.as_str())),
             c.theme, c.startup, c.close_to_tray, c.hotkey_on, json_str(&c.hotkey), c.has_pass(), json_str(&c.lang), c.rail_wide,
             c.notify, c.hide_body, c.badge_list, json_str(&c.download_dir), json_str(env!("CARGO_PKG_VERSION")), c.mem_cap_mb, c.link_wa, json_str(&c.link_acct), c.auto_update,
             c.keep_inbox, c.badge_taskbar, json_str(&s.update_note), c.left_nav, c.colorful, shell::installed_dir().is_some()
@@ -323,7 +327,13 @@ fn handle(m: &[&str]) {
     match cmd {
         "close" => {
             if app::read(|s| s.locked) {
-                shell::quit();
+                if PANEL.with_borrow(|p| matches!(p.ask, Some(Ask::Relock))) {
+                    unsafe {
+                        let _ = ShowWindow(app::hwnd(), SW_HIDE);
+                    }
+                } else {
+                    shell::quit();
+                }
             } else {
                 close();
                 app::activate_first();
@@ -370,7 +380,10 @@ fn handle(m: &[&str]) {
         }
         "account" => account(arg(1), arg(2), arg(3)),
         "new_workspace" => ask(Ask::NewWorkspace { account: arg(1).into() }),
-        "move" => app::move_account(arg(1), if arg(2) == "-1" { -1 } else { 1 }),
+        "move" => app::move_account(arg(1), arg(2).parse().unwrap_or(0)),
+        "undo" => app::undo_remove(),
+        "backup" => backup_to_file(),
+        "restore" => restore_from_file(),
         "remove" => app::remove_account(arg(1)),
         "folder" => {
             if let Some(dir) = shell::pick_folder() {
@@ -428,12 +441,55 @@ fn handle(m: &[&str]) {
     }
 }
 
+const ALLOWED: [&str; 24] = [
+    "Theme", "Startup", "CloseToTray", "HotkeyOn", "Lang", "RailWide", "Notify", "HideBody", "BadgeList",
+    "DownloadDir", "AutoUpdate", "Hotkey", "MemCapMB", "LinkWa", "LinkAcct", "KeepInbox", "BadgeTaskbar", "LeftNav", "Colorful",
+    "HideCapture", "AutoLock", "PanicOn", "QuietFrom", "QuietTo",
+];
+
+fn backup_to_file() {
+    let Some(file) = shell::pick_file(true) else { return };
+    let text = app::read(|s| {
+        let accounts: Vec<store::Account> = s.tabs.iter().filter(|t| !s.ws_locked(&t.info.workspace)).map(|t| t.info.clone()).collect();
+        backup::make(&s.settings, &accounts)
+    });
+    let done = std::fs::write(file, text).is_ok();
+    send_state(if done { "Backup saved." } else { "Could not save the backup." });
+}
+
+/// Adds the accounts that are missing and applies the settings. Nothing is removed or overwritten.
+fn restore_from_file() {
+    let Some(file) = shell::pick_file(false) else { return };
+    let small = std::fs::metadata(&file).is_ok_and(|m| m.len() < 1 << 20);
+    let text = if small { std::fs::read_to_string(file).ok() } else { None };
+    let Some((settings, accounts)) = text.as_deref().and_then(backup::read) else {
+        return send_state("That is not a LiteHub backup.");
+    };
+    // Startup and the WhatsApp link write to the registry: they stay as they are on this PC.
+    for (k, v) in settings {
+        if ALLOWED.contains(&k.as_str()) && !["Startup", "LinkWa", "DownloadDir"].contains(&k.as_str()) {
+            if k != "Hotkey" || shell::parse_hotkey(&v).is_some() {
+                app::write(|s| s.settings.set(&k, &v));
+            }
+        }
+    }
+    app::write(|s| {
+        for a in accounts {
+            if !s.tabs.iter().any(|t| t.info.id.eq_ignore_ascii_case(&a.id) || t.info.name == a.name) {
+                s.tabs.push(app::Tab::new(a));
+            }
+        }
+    });
+    app::save_accounts();
+    app::save_settings();
+    shell::apply_settings("Restore");
+    shell::fetch_icons();
+    app::refresh();
+    send_state("Backup restored.");
+}
+
 fn set(key: &str, value: &str) {
     // The page may only change these; passcodes go through their own screens.
-    const ALLOWED: [&str; 19] = [
-        "Theme", "Startup", "CloseToTray", "HotkeyOn", "Lang", "RailWide", "Notify", "HideBody", "BadgeList",
-        "DownloadDir", "AutoUpdate", "Hotkey", "MemCapMB", "LinkWa", "LinkAcct", "KeepInbox", "BadgeTaskbar", "LeftNav", "Colorful",
-    ];
     if !ALLOWED.contains(&key) || (key == "Hotkey" && shell::parse_hotkey(value).is_none()) {
         return;
     }
@@ -475,12 +531,16 @@ fn account(id: &str, key: &str, value: &str) {
             "keep" => a.keep_alive = flag,
             "external" => a.external_links = flag,
             "locked" => a.locked = flag,
+            "blur" => a.blur = value.parse::<u8>().unwrap_or(0) & 15,
+            "zoom" => a.zoom = value.parse::<u16>().unwrap_or(100).clamp(50, 200),
             "ws" => a.workspace = name,
             "dir" => a.download_dir = value.replace(['|', '\r', '\n'], ""),
             _ => {}
         }
     });
     app::save_accounts();
+    web::apply_blur(id);
+    web::apply_zoom(id);
     app::refresh();
     if !error.is_empty() {
         send_state(error);
@@ -532,7 +592,7 @@ fn answer(value: &str) {
     let Some(what) = PANEL.with_borrow(|p| p.ask.clone()) else { return };
     const WRONG: &str = "Wrong password.";
     match what {
-        Ask::Launch => {
+        Ask::Launch | Ask::Relock => {
             if !app::read(|s| s.settings.check_passcode(value)) {
                 return send_state(WRONG);
             }

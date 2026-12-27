@@ -56,6 +56,10 @@ pub struct State {
     pub split: Vec<String>,
     /// Files waiting for their second drag event: account and parameters.
     pub drop: Option<(String, String)>,
+    /// Blur switched off with Alt+X until pressed again.
+    pub blur_off: bool,
+    /// The last removed account whose login was kept, and where it was.
+    pub removed: Option<(usize, Account)>,
 }
 
 impl State {
@@ -159,6 +163,34 @@ pub fn set_dnd(value: &str) {
     };
     write(|s| s.settings.dnd_until = until);
     save_settings();
+}
+
+pub fn quiet_now() -> bool {
+    let hour = unsafe { GetLocalTime() }.wHour as u8;
+    read(|s| s.settings.quiet_at(hour))
+}
+
+/// Asks for the passcode again. Accounts keep running behind the lock.
+pub fn lock() {
+    let go = write(|s| {
+        if s.locked || !s.settings.has_pass() {
+            return false;
+        }
+        s.locked = true;
+        s.unlocked_accounts.clear();
+        s.unlocked_ws.clear();
+        s.split.clear();
+        s.removed = None;
+        if s.settings.has_ws_pass(&s.settings.workspace) {
+            s.settings.workspace.clear();
+            s.active.clear();
+        }
+        true
+    });
+    if go {
+        panel::ask(panel::Ask::Relock);
+        refresh();
+    }
 }
 
 pub fn save_accounts() {
@@ -271,6 +303,9 @@ pub fn refresh() {
 
 /// Shows an account, asking for its passcode first when it is locked.
 pub fn activate(id: &str) {
+    if read(|s| s.locked) {
+        return;
+    }
     let found = read(|s| s.tab(id).map(|t| s.gate(t)));
     match found {
         None => {}
@@ -314,6 +349,9 @@ pub fn activate_first() {
 }
 
 pub fn set_workspace(name: &str) {
+    if read(|s| s.locked) {
+        return;
+    }
     write(|s| s.split.clear());
     if read(|s| s.ws_locked(name)) {
         return panel::ask(panel::Ask::EnterWorkspace(name.into()));
@@ -369,7 +407,13 @@ pub fn remove_account(id: &str) {
     if answer != IDYES && answer != IDNO {
         return;
     }
-    let removed = write(|s| s.tabs.iter().position(|t| t.info.id == id).map(|i| s.tabs.remove(i)));
+    let removed = write(|s| {
+        let i = s.tabs.iter().position(|t| t.info.id == id)?;
+        let tab = s.tabs.remove(i);
+        // Deleted data cannot come back, so only a kept login can be undone.
+        s.removed = (answer == IDNO).then(|| (i, tab.info.clone()));
+        Some(tab)
+    });
     let Some(tab) = removed else { return };
     save_accounts();
     close_pane(id);
@@ -383,13 +427,27 @@ pub fn remove_account(id: &str) {
     refresh();
 }
 
+pub fn undo_remove() {
+    let back = write(|s| {
+        let (at, info) = s.removed.take()?;
+        if s.tabs.iter().any(|t| t.info.id.eq_ignore_ascii_case(&info.id) || t.info.name == info.name) {
+            return None;
+        }
+        s.tabs.insert(at.min(s.tabs.len()), Tab::new(info));
+        Some(())
+    });
+    if back.is_some() {
+        save_accounts();
+        refresh();
+    }
+}
+
 pub fn move_account(id: &str, by: i32) {
     write(|s| {
         if let Some(i) = s.tabs.iter().position(|t| t.info.id == id) {
-            let j = i as i32 + by;
-            if j >= 0 && (j as usize) < s.tabs.len() {
-                s.tabs.swap(i, j as usize);
-            }
+            let j = (i as i32).saturating_add(by).clamp(0, s.tabs.len() as i32 - 1);
+            let tab = s.tabs.remove(i);
+            s.tabs.insert(j as usize, tab);
         }
     });
     save_accounts();

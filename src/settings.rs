@@ -32,6 +32,11 @@ pub struct Settings {
     pub auto_update: bool,
     pub hide_body: bool,
     pub link_acct: String,
+    pub hide_capture: bool,
+    pub auto_lock: u16, // minutes without input, 0 off
+    pub panic_on: bool,
+    pub quiet_from: u8, // hour; equal to quiet_to means off
+    pub quiet_to: u8,
 }
 
 pub const UPDATE_URL: &str = "https://api.github.com/repos/Ebnhussein/LiteHub/releases/latest";
@@ -67,6 +72,11 @@ impl Default for Settings {
             auto_update: true,
             hide_body: false,
             link_acct: String::new(),
+            hide_capture: false,
+            auto_lock: 0,
+            panic_on: true,
+            quiet_from: 0,
+            quiet_to: 0,
         }
     }
 }
@@ -123,6 +133,11 @@ impl Settings {
             "AutoUpdate" => self.auto_update = b,
             "HideBody" => self.hide_body = b,
             "LinkAcct" => self.link_acct = v.trim().into(),
+            "HideCapture" => self.hide_capture = b,
+            "AutoLock" => self.auto_lock = n.clamp(0, 1440) as u16,
+            "PanicOn" => self.panic_on = b,
+            "QuietFrom" => self.quiet_from = n.clamp(0, 23) as u8,
+            "QuietTo" => self.quiet_to = n.clamp(0, 23) as u8,
             _ => {}
         }
     }
@@ -147,8 +162,15 @@ impl Settings {
         lines.extend([
             ("DownloadDir", one(&self.download_dir)), ("Asked", b(self.asked)), ("LinkWa", b(self.link_wa)),
             ("AutoUpdate", b(self.auto_update)), ("HideBody", b(self.hide_body)), ("LinkAcct", one(&self.link_acct)),
+            ("HideCapture", b(self.hide_capture)), ("AutoLock", self.auto_lock.to_string()), ("PanicOn", b(self.panic_on)),
+            ("QuietFrom", self.quiet_from.to_string()), ("QuietTo", self.quiet_to.to_string()),
         ]);
         lines.iter().map(|(k, v)| format!("{k}={v}\r\n")).collect()
+    }
+
+    pub fn quiet_at(&self, hour: u8) -> bool {
+        let (a, b) = (self.quiet_from, self.quiet_to);
+        if a <= b { hour >= a && hour < b } else { hour >= a || hour < b }
     }
 
     pub fn has_pass(&self) -> bool {
@@ -202,6 +224,10 @@ mod tests {
         assert_eq!((s.theme, s.notify, s.update_url.as_str()), (2, false, UPDATE_URL));
         assert!(s.has_ws_pass("Work") && !s.check_ws_pass("Work", "x") && s.check_ws_pass("Home", "x"));
         assert!(s.set_passcode("1234") && s.check_passcode("1234") && !s.check_passcode("0"));
+        assert_eq!(Settings::parse(&s.format()), s);
+        assert!(!s.quiet_at(3));
+        (s.quiet_from, s.quiet_to) = (22, 8);
+        assert!(s.quiet_at(23) && s.quiet_at(0) && !s.quiet_at(8) && !s.quiet_at(12));
         assert_eq!(Settings::parse(&s.format()), s);
     }
 }

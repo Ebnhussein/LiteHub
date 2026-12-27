@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use webview2_com::{
     AcceleratorKeyPressedEventHandler, CreateCoreWebView2ControllerCompletedHandler,
-    CreateCoreWebView2EnvironmentCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, FocusChangedEventHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
+    CreateCoreWebView2EnvironmentCompletedHandler, DOMContentLoadedEventHandler, CallDevToolsProtocolMethodCompletedHandler, FocusChangedEventHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
     Microsoft::Web::WebView2::Win32::*, NewWindowRequestedEventHandler, NotificationReceivedEventHandler,
     PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
@@ -122,7 +122,8 @@ fn shortcuts(c: &ICoreWebView2Controller) -> Result<()> {
                 let mut key = 0u32;
                 args.KeyEventKind(&mut kind)?;
                 args.VirtualKey(&mut key)?;
-                if kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && shell::shortcut(key) {
+                let down = kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+                if down && shell::shortcut(key) {
                     args.SetHandled(true)?;
                 }
                 Ok(())
@@ -270,6 +271,17 @@ fn attach(id: &str, c: ICoreWebView2Controller) -> Result<()> {
             )?;
         }
 
+        if let Ok(web2) = web.cast::<ICoreWebView2_2>() {
+            let key = id.to_string();
+            web2.add_DOMContentLoaded(
+                &DOMContentLoadedEventHandler::create(Box::new(move |_, _| {
+                    apply_blur(&key);
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+        }
+
         shortcuts(&c)?;
         let next = app::write(|s| s.tab_mut(id).map(|t| std::mem::take(&mut t.next_url))).unwrap_or_default();
         web.Navigate(&HSTRING::from(if next.is_empty() { url } else { next }))?;
@@ -281,9 +293,57 @@ fn attach(id: &str, c: ICoreWebView2Controller) -> Result<()> {
         }
     });
     apply_theme();
+    apply_zoom(id);
     layout();
     shell::repaint();
     Ok(())
+}
+
+pub fn apply_zoom(id: &str) {
+    if let Some((c, zoom)) = app::read(|s| s.tab(id).and_then(|t| Some((t.view.clone()?, t.info.zoom)))) {
+        unsafe {
+            let _ = c.SetZoomFactor(f64::from(zoom) / 100.0);
+        }
+    }
+}
+
+// shortcut: these follow WhatsApp Web's page structure (checked 2026-12-27); update them when it changes.
+const BLUR: [&str; 4] = [
+    "#main [role=row],[data-testid=cell-frame-secondary]",
+    "[data-testid=cell-frame-title],[data-testid=cell-frame-container] img,[data-testid=conversation-info-header],[data-testid=navbar-item-profile-photo] img,img[src*='pps.whatsapp.net']",
+    "#main [role=row] img:not([data-plain-text]):not([src*='pps.whatsapp.net']),#main video,#main [role=row] canvas",
+    "#main footer [contenteditable=true]",
+];
+
+fn blur_css(mask: u8) -> String {
+    BLUR.iter()
+        .enumerate()
+        .filter(|(i, _)| mask & (1 << i) != 0)
+        .flat_map(|(_, list)| list.split(','))
+        .map(|sel| format!("{sel}{{filter:blur(6px)!important}}{sel}:hover{{filter:none!important}}"))
+        .collect()
+}
+
+/// Puts the account's blur style on its WhatsApp page, or takes it off.
+pub fn apply_blur(id: &str) {
+    let found = app::read(|s| {
+        let t = s.tab(id)?;
+        Some((t.view.clone()?, if s.blur_off { 0 } else { t.info.blur }))
+    });
+    let Some((c, mask)) = found else { return };
+    let js = format!(
+        "if(location.hostname==='web.whatsapp.com'){{let e=document.getElementById('litehub-blur');\
+         if(!e){{e=document.createElement('style');e.id='litehub-blur';document.head.appendChild(e)}}e.textContent={}}}",
+        panel::json_str(&blur_css(mask))
+    );
+    unsafe {
+        let _ = c.CoreWebView2().and_then(|w| w.ExecuteScript(&HSTRING::from(js), None));
+    }
+}
+
+pub fn toggle_blur() {
+    app::write(|s| s.blur_off = !s.blur_off);
+    views().iter().for_each(|(id, _)| apply_blur(id));
 }
 
 pub fn apply_shortcuts(c: &ICoreWebView2Controller) {
@@ -573,5 +633,15 @@ mod tests {
         let dir = std::env::temp_dir().join("litehub-dl-test");
         let p = download_path(dir.clone(), r"C:\x\..\..\evil.txt").unwrap();
         assert_eq!(p.parent(), Some(dir.as_path()));
+    }
+}
+
+#[cfg(test)]
+mod blur_tests {
+    #[test]
+    fn only_chosen_parts() {
+        assert_eq!(super::blur_css(0), "");
+        let typing = super::blur_css(8);
+        assert!(typing.contains("footer") && typing.contains(":hover") && !typing.contains("cell-frame"));
     }
 }

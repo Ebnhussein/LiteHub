@@ -27,6 +27,7 @@ const WM_TRAY: u32 = WM_APP + 1;
 const TIMER_KEEP_ALIVE: usize = 1;
 const TIMER_SWEEP: usize = 2;
 const HOTKEY: i32 = 1;
+const PANIC: i32 = 2;
 const TIMER_PENDING: usize = 3;
 const TIMER_UPDATE: usize = 4;
 const TIMER_DROP: usize = 5;
@@ -323,6 +324,13 @@ pub fn apply_settings(changed: &str) {
         let dark = BOOL::from(!light());
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as _, 4);
         let _ = UnregisterHotKey(Some(hwnd), HOTKEY);
+        let _ = UnregisterHotKey(Some(hwnd), PANIC);
+        let (capture, panic) = app::read(|s| (s.settings.hide_capture, s.settings.panic_on));
+        // Windows 10 2004 and later; older ones keep showing the window.
+        let _ = SetWindowDisplayAffinity(hwnd, if capture { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE });
+        if panic {
+            let _ = RegisterHotKey(Some(hwnd), PANIC, MOD_ALT | MOD_NOREPEAT, u32::from(b'Q'));
+        }
         if hotkey_on {
             if let Some((mods, vk)) = parse_hotkey(&hotkey) {
                 // Another program may own it (or the C# app is running): not worth a dialog.
@@ -600,7 +608,7 @@ fn announce(id: &str, title: &str, body: &str) {
         app::add_inbox(id, title, body);
         repaint();
     }
-    if app::dnd_active() {
+    if app::dnd_active() || app::quiet_now() {
         return;
     }
     let shown = app::read(|s| {
@@ -616,6 +624,33 @@ fn announce(id: &str, title: &str, body: &str) {
         (format!("{account}: {title}"), body.into())
     };
     tray(NIM_MODIFY, Some((&title, &body)));
+}
+
+fn idle_seconds() -> u32 {
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    unsafe {
+        if !GetLastInputInfo(&mut last).as_bool() {
+            return 0;
+        }
+        windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(last.dwTime) / 1000
+    }
+}
+
+/// A file to save the backup to, or one to restore from.
+pub fn pick_file(save: bool) -> Option<std::path::PathBuf> {
+    unsafe {
+        let dialog: IFileDialog = if save {
+            CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?.cast().ok()?
+        } else {
+            CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?.cast().ok()?
+        };
+        dialog.SetFileName(w!("LiteHub-backup.txt")).ok()?;
+        dialog.Show(Some(app::hwnd())).ok()?;
+        let name = dialog.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const _));
+        path.map(Into::into)
+    }
 }
 
 pub fn pick_folder() -> Option<String> {
@@ -725,6 +760,10 @@ pub fn shortcut(key: u32) -> bool {
     let ctrl = web::key_down(VK_CONTROL) && !web::key_down(VK_MENU);
     if key == VK_ESCAPE.0 as u32 && panel::is_open() {
         panel::close();
+        return true;
+    }
+    if key == u32::from(b'X') && web::key_down(VK_MENU) && !web::key_down(VK_CONTROL) {
+        web::toggle_blur();
         return true;
     }
     if !ctrl || app::read(|s| s.locked) {
@@ -1249,6 +1288,14 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             WM_KEYDOWN => {
                 shortcut(wp.0 as u32);
             }
+            // Alt+X arrives as a system key; anything else must keep its default (Alt+F4).
+            WM_SYSKEYDOWN if wp.0 == usize::from(b'X') && shortcut(wp.0 as u32) => {}
+            WM_HOTKEY if wp.0 as i32 == PANIC => {
+                save_state(hwnd);
+                let _ = ShowWindow(hwnd, SW_HIDE);
+                app::lock();
+                web::layout();
+            }
             WM_HOTKEY if wp.0 as i32 == HOTKEY => {
                 if IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && GetForegroundWindow() == hwnd {
                     save_state(hwnd);
@@ -1300,6 +1347,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 open_link();
             }
             WM_TIMER if wp.0 == TIMER_SWEEP => {
+                let minutes = app::read(|s| s.settings.auto_lock);
+                if minutes > 0 && idle_seconds() >= u32::from(minutes) * 60 {
+                    app::lock();
+                }
                 web::sweep();
                 web::enforce_memory_cap();
                 update_tray();

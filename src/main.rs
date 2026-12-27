@@ -2,6 +2,7 @@
 #![windows_subsystem = "windows"]
 
 mod app;
+mod backup;
 mod i18n;
 mod icons;
 mod inbox;
