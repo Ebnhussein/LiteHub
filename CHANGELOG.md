@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.3
+- A diagnostic log (logs\litehub.log) records startup, page loading and drawing errors, with no names, addresses or messages.
+
 ## 2.2.2
 - WhatsApp blur has separate choices for the open chat, list previews, names and profile photos.
 - Dragging accounts to reorder them works.

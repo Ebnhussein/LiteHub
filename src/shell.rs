@@ -159,6 +159,7 @@ pub fn run() -> Result<()> {
             s.active = s.tabs.iter().find(|t| t.info.name == last).map(|t| t.info.id.clone()).unwrap_or_default();
         });
         let background = std::env::args().any(|a| a == "--background");
+        app::log(format_args!("start {} background={background}", env!("CARGO_PKG_VERSION")));
         if !background {
             let _ = ShowWindow(hwnd, how);
         }
@@ -183,6 +184,7 @@ pub fn run() -> Result<()> {
 
 /// WebView2 is up: ask for the passcode or show the last account.
 fn ready() {
+    app::log(format_args!("webview ready locked={}", app::read(|s| s.locked)));
     if app::read(|s| s.locked) {
         panel::ask(panel::Ask::Launch);
     } else {
@@ -1255,10 +1257,14 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 BeginPaint(hwnd, &mut ps);
                 PAINT.with_borrow_mut(|p| {
                     if p.is_none() {
-                        *p = create_paint(hwnd).ok();
+                        *p = create_paint(hwnd)
+                            .inspect(|_| app::log("paint: ready"))
+                            .inspect_err(|e| app::log(format_args!("paint: setup failed {e}")))
+                            .ok();
                     }
                     // A lost device makes draw fail: drop the target so the next paint rebuilds it.
-                    if p.as_mut().is_some_and(|x| draw(hwnd, x).is_err()) {
+                    if let Some(Err(e)) = p.as_mut().map(|x| draw(hwnd, x)) {
+                        app::log(format_args!("paint: draw failed {e}"));
                         *p = None;
                     }
                 });
@@ -1343,6 +1349,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             // Sent by a second launch once its ShowWindow has returned. Laying out on WM_SHOWWINDOW
             // ran before the window counted as visible and left the page hidden (blank).
             m if m != 0 && m == OPEN_LINK.get() => {
+                app::log("opened again by a second start");
                 web::layout();
                 open_link();
             }

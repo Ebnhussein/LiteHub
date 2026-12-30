@@ -17,6 +17,27 @@ use crate::{panel, shell, web};
 
 pub static PATHS: LazyLock<Paths> = LazyLock::new(Paths::find);
 
+/// Diagnostics in logs\litehub.log. Never pass names, addresses, titles or anything typed.
+pub fn log(line: impl std::fmt::Display) {
+    append_log(&PATHS.data.join("logs"), line);
+}
+
+fn append_log(dir: &std::path::Path, line: impl std::fmt::Display) {
+    use std::io::Write;
+    let file = dir.join("litehub.log");
+    let _ = std::fs::create_dir_all(dir);
+    if std::fs::metadata(&file).is_ok_and(|m| m.len() > 200_000) {
+        let _ = std::fs::rename(&file, dir.join("litehub.old.log"));
+    }
+    let t = unsafe { GetLocalTime() };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = writeln!(
+            f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03} [{}] {line}",
+            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, std::process::id()
+        );
+    }
+}
+
 pub struct Tab {
     pub info: Account,
     pub view: Option<ICoreWebView2Controller>,
@@ -457,6 +478,17 @@ pub fn move_account(id: &str, by: i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn log_appends_and_rotates() {
+        let dir = std::env::temp_dir().join(format!("litehub-log-{}", std::process::id()));
+        append_log(&dir, "one");
+        append_log(&dir, "x".repeat(200_001));
+        append_log(&dir, "two");
+        assert!(std::fs::read_to_string(dir.join("litehub.log")).unwrap().ends_with("two\n"));
+        assert!(std::fs::read_to_string(dir.join("litehub.old.log")).unwrap().contains("] one\n"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn locked_accounts_ask_first() {

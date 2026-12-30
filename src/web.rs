@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use webview2_com::{
     AcceleratorKeyPressedEventHandler, CreateCoreWebView2ControllerCompletedHandler,
-    CreateCoreWebView2EnvironmentCompletedHandler, DOMContentLoadedEventHandler, CallDevToolsProtocolMethodCompletedHandler, FocusChangedEventHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
+    CreateCoreWebView2EnvironmentCompletedHandler, DOMContentLoadedEventHandler, CallDevToolsProtocolMethodCompletedHandler, FocusChangedEventHandler, NavigationCompletedEventHandler, ProcessFailedEventHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
     Microsoft::Web::WebView2::Win32::*, NewWindowRequestedEventHandler, NotificationReceivedEventHandler,
     PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
@@ -48,13 +48,51 @@ pub fn controller(profile: &str, ready: impl FnOnce(Result<ICoreWebView2Controll
     unsafe {
         let options = env.CreateCoreWebView2ControllerOptions()?;
         options.SetProfileName(&HSTRING::from(profile))?;
+        let kind = if profile == "litehub.ui" { "ui" } else { "account" };
+        app::log(format_args!("view {kind}: creating"));
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |code, c| {
+            match &code {
+                Ok(()) => app::log(format_args!("view {kind}: created")),
+                Err(e) => app::log(format_args!("view {kind}: failed {e}")),
+            }
+            if let Some(c) = &c {
+                let _ = watch(kind, c);
+            }
             ready(code.and_then(|_| c.ok_or_else(|| Error::from(E_POINTER))));
             Ok(())
         }));
         env.CreateCoreWebView2ControllerWithOptions(app::hwnd(), &options, &done)?;
     }
     Ok(true)
+}
+
+/// Logs how pages load and whether a browser process dies.
+fn watch(kind: &'static str, c: &ICoreWebView2Controller) -> Result<()> {
+    let mut token = 0i64;
+    unsafe {
+        let web = c.CoreWebView2()?;
+        web.add_NavigationCompleted(
+            &NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let (mut ok, mut status) = (BOOL::default(), COREWEBVIEW2_WEB_ERROR_STATUS::default());
+                args.IsSuccess(&mut ok)?;
+                args.WebErrorStatus(&mut status)?;
+                app::log(format_args!("view {kind}: loaded ok={} status={}", ok.as_bool(), status.0));
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        web.add_ProcessFailed(
+            &ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut failed = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                args.ProcessFailedKind(&mut failed)?;
+                app::log(format_args!("view {kind}: process failed, kind={}", failed.0));
+                Ok(())
+            })),
+            &mut token,
+        )
+    }
 }
 
 fn fail(id: &str, e: Error) {
@@ -379,6 +417,20 @@ fn views() -> Vec<(String, ICoreWebView2Controller)> {
     app::read(|s| s.tabs.iter().filter_map(|t| Some((t.info.id.clone(), t.view.clone()?))).collect())
 }
 
+thread_local!(static LAST_LAYOUT: RefCell<String> = const { RefCell::new(String::new()) });
+
+/// Only when something changed: layout runs on every resize step.
+fn log_layout(on_screen: bool, covered: bool, r: RECT) {
+    let line = format!(
+        "layout: on_screen={on_screen} panel={covered} page={}x{} views={}",
+        r.right - r.left, r.bottom - r.top, views().len()
+    );
+    if LAST_LAYOUT.with_borrow(|last| *last != line) {
+        app::log(&line);
+        LAST_LAYOUT.set(line);
+    }
+}
+
 /// Places the active view, or the split panes, beside the bar and hides the rest.
 pub fn layout() {
     let hwnd = app::hwnd();
@@ -387,6 +439,7 @@ pub fn layout() {
     let covered = panel::place(r, on_screen);
     let panes = shell::panes();
     let active = app::read(|s| s.active.clone());
+    log_layout(on_screen, covered, r);
     for (id, c) in views() {
         let pane = panes.iter().find(|p| p.0 == id).map(|p| p.2);
         let bounds = if panes.is_empty() { (id == active).then_some(r) } else { pane };
